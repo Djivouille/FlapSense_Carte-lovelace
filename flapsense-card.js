@@ -95,12 +95,34 @@
       );
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
+      this._eventLog = [];
       if (this.isConnected) this._startPolling();
     }
 
     set hass(h) {
       this._hass = h;
+      if (this._config && this._config.entities && this._config.entities.event) {
+        this._subscribeEvent(this._config.entities.event);
+      }
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _subscribeEvent(entityId) {
+      if (this._eventSub || !this._hass || !this._hass.connection) return;
+      try {
+        this._eventSub = await this._hass.connection.subscribeMessage((msg) => {
+          const d = (msg && msg.event) || {};
+          const raw = String(d.event || d.dir || d.type || "").toUpperCase();
+          const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : d.dir === "in" || d.dir === "out" ? d.dir : null;
+          if (!dir) return;
+          const ts = d.ts ? Number(d.ts) : Math.floor(Date.now() / 1000);
+          this._eventLog = [{ ts, dir }].concat(this._eventLog || []).slice(0, 50);
+          this._lastSignature = "";
+          if (this._config && !this._config.host) this._update();
+        }, { type: "subscribe_events", event_type: entityId });
+      } catch (e) {
+        this._eventSub = null;
+      }
     }
 
     connectedCallback() {
@@ -238,9 +260,16 @@
         const list = histSt.attributes.passages || histSt.attributes.history || [];
         records = list.map((p) => (Array.isArray(p) ? { ts: p[0], dir: p[1] } : { ts: p.ts, dir: p.dir }));
       }
-      if (!lastTs && records.length) {
-        lastTs = records[records.length - 1].ts;
-        lastDir = records[records.length - 1].dir;
+      records = records.concat(this._eventLog || []).sort((a, b) => a.ts - b.ts);
+      const newest = records.length ? records[records.length - 1] : null;
+      if (!lastTs && newest) {
+        lastTs = newest.ts;
+        lastDir = newest.dir;
+      }
+      if (newest && (!lastTs || newest.ts >= lastTs)) {
+        lastTs = newest.ts;
+        lastDir = newest.dir;
+        if (!presence) presence = lastDir === "out" ? "outside" : "inside";
       }
 
       return {

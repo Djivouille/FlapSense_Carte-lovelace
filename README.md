@@ -26,23 +26,35 @@ Enable **MQTT with Home Assistant auto-discovery** in FlapSense settings
 integration in HA, then point the card at the entities created under the
 FlapSense device:
 
+With the entities auto-created by FlapSense MQTT discovery (device
+**MPU6050 Smart Flap**) — check the exact `entity_id`s under
+*Settings → Devices & services → MQTT → MPU6050 Smart Flap*:
+
 ```yaml
 type: custom:flapsense-card
 cat_name: Krokmou
 lang: fr
 entities:
-  presence: sensor.krokmou_presence        # optional: dedans / dehors / inconnu
-  last_event: sensor.flapsense_last_event  # ENTRY / EXIT
-  angle: sensor.flapsense_angle
-  today_in: sensor.flapsense_today_in
-  today_out: sensor.flapsense_today_out
-  total: sensor.flapsense_total
-  peak_hour: sensor.flapsense_peak_hour
-  history: sensor.flapsense_history        # optional, attribute `passages: [{ts, dir}]`
+  last_event: sensor.mpu6050_smart_flap_last_passage   # state: ENTRY / EXIT
+  total: sensor.mpu6050_smart_flap_passage_count       # state: 69
+  event: event.mpu6050_smart_flap_passage              # live passage events → history
+  presence: sensor.krokmou_presence                    # optional: dedans / dehors / inconnu
+  angle: sensor.flapsense_angle                        # optional, if exposed
+  today_in: sensor.flapsense_today_in                  # optional
+  today_out: sensor.flapsense_today_out                # optional
+  peak_hour: sensor.flapsense_peak_hour                # optional
+  history: sensor.flapsense_history                    # optional, attribute `passages: [{ts, dir}]`
 ```
 
-If `presence` is not set, it is derived from `last_event` (EXIT → outside,
-ENTRY → inside).
+- `last_event` (ENTRY/EXIT) drives the **presence** (inside/outside) and the last
+  passage line.
+- `event` is subscribed on the HA event bus: every passage instantly appears in
+  the card's history (session history, newest first).
+- `total` shows the passage counter.
+- If `presence` is not set, it is derived from `last_event`.
+- Angle, per-day counts, peak hour and the full persistent history are only
+  available in **host mode** (below) — the MQTT discovery exposes the last
+  passage, the counter and the event stream.
 
 ### 2. Direct polling of the ESP32 (no MQTT needed)
 
@@ -69,7 +81,7 @@ cross-origin requests (no password, or a token the browser can use).
 | `host` | — | Base URL of the FlapSense device (direct polling mode) |
 | `password` | — | Dashboard password, if set |
 | `refresh_interval` | `5` | Poll interval in seconds (host mode) |
-| `entities` | `{}` | Entity map (entity mode) |
+| `entities` | `{}` | Entity map (entity mode); supports `last_event`, `total`, `event` (live history), `presence`, `angle`, `today_in`, `today_out`, `peak_hour`, `history` |
 | `show_angle` | `true` | Show the flap angle gauge |
 | `show_stats` | `true` | Show the stats chips |
 | `show_history` | `true` | Show the passage history |
