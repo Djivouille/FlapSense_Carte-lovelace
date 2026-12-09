@@ -1,0 +1,468 @@
+(() => {
+  const CARD_TAG = "flapsense-card";
+
+  const LANGS = {
+    fr: {
+      inside: "Dedans",
+      outside: "Dehors",
+      unknown: "Inconnu",
+      cameIn: "est rentré",
+      wentOut: "est sorti",
+      today: "Aujourd’hui",
+      total: "Total",
+      peak: "Heure de pointe",
+      history: "Historique",
+      entries: "entrées",
+      exits: "sorties",
+      passages: "passages",
+      now: "à l’instant",
+      ago: "il y a",
+      at: "à",
+      todayAt: "aujourd’hui à",
+      angle: "Angle de la trappe",
+      offline: "FlapSense injoignable",
+      noData: "Aucune donnée",
+      min: "min",
+      h: "h",
+    },
+    en: {
+      inside: "Inside",
+      outside: "Outside",
+      unknown: "Unknown",
+      cameIn: "came in",
+      wentOut: "went out",
+      today: "Today",
+      total: "Total",
+      peak: "Peak hour",
+      history: "History",
+      entries: "entries",
+      exits: "exits",
+      passages: "passages",
+      now: "just now",
+      ago: "",
+      at: "at",
+      todayAt: "today at",
+      angle: "Flap angle",
+      offline: "FlapSense unreachable",
+      noData: "No data",
+      min: "min",
+      h: "h",
+    },
+  };
+
+  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+  class FlapSenseCard extends HTMLElement {
+    static getStubConfig() {
+      return {
+        type: `custom:${CARD_TAG}`,
+        cat_name: "Krokmou",
+        show_history: true,
+        show_angle: true,
+        show_stats: true,
+        entities: {},
+      };
+    }
+
+    getCardSize() {
+      return this._config && this._config.show_history ? 5 : 3;
+    }
+
+    setConfig(config) {
+      if (!config || typeof config !== "object") {
+        throw new Error("Invalid configuration");
+      }
+      const e = config.entities || {};
+      if (!config.host && !e.presence && !e.last_event && !e.angle) {
+        throw new Error(
+          "FlapSense Card: set 'host' or at least one entity (entities.presence / entities.last_event / entities.angle)"
+        );
+      }
+      this._config = Object.assign(
+        {
+          cat_name: "Cat",
+          lang: "fr",
+          host: null,
+          password: null,
+          show_history: true,
+          history_length: 8,
+          show_angle: true,
+          show_stats: true,
+          refresh_interval: 5,
+          entities: {},
+        },
+        config
+      );
+      this._lang = LANGS[this._config.lang] || LANGS.fr;
+      this._lastSignature = "";
+      if (this.isConnected) this._startPolling();
+    }
+
+    set hass(h) {
+      this._hass = h;
+      if (this._config && !this._config.host) this._update();
+    }
+
+    connectedCallback() {
+      if (this._config && this._config.host) this._startPolling();
+      else this._update();
+    }
+
+    disconnectedCallback() {
+      this._stopPolling();
+    }
+
+    _startPolling() {
+      this._stopPolling();
+      this._poll();
+      const ms = Math.max(2, this._config.refresh_interval || 5) * 1000;
+      this._timer = setInterval(() => this._poll(), ms);
+    }
+
+    _stopPolling() {
+      if (this._timer) {
+        clearInterval(this._timer);
+        this._timer = null;
+      }
+    }
+
+    async _api(path, options = {}) {
+      const headers = Object.assign({}, options.headers || {});
+      if (this._token) headers["Authorization"] = `Bearer ${this._token}`;
+      const res = await fetch(`${this._config.host}${path}`, {
+        credentials: "include",
+        ...options,
+        headers,
+      });
+      if ((res.status === 401 || res.status === 403) && this._config.password && !this._token) {
+        await this._login();
+        return this._api(path, options);
+      }
+      return res;
+    }
+
+    async _login() {
+      const res = await fetch(`${this._config.host}/api/auth/login`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: this._config.password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.token) this._token = data.token;
+    }
+
+    async _poll() {
+      if (!this._config.host) return;
+      try {
+        const statusRes = await this._api("/api/status");
+        if (!statusRes.ok) throw new Error(`status ${statusRes.status}`);
+        const status = await statusRes.json();
+        let records = [];
+        try {
+          const pRes = await this._api("/api/passages");
+          if (pRes.ok) {
+            const buf = await pRes.arrayBuffer();
+            const view = new DataView(buf);
+            for (let i = 0; i + 5 <= view.byteLength; i += 5) {
+              records.push({
+                ts: view.getUint32(i, true),
+                dir: view.getUint8(i + 4) === 1 ? "in" : "out",
+              });
+            }
+          }
+        } catch (e) {
+          records = this._records || [];
+        }
+        this._records = records;
+        this._data = this._buildFromStatus(status, records);
+        this._offline = false;
+        this._update();
+      } catch (e) {
+        this._offline = true;
+        this._update();
+      }
+    }
+
+    _buildFromStatus(status, records) {
+      const angle = typeof status.angle === "number" ? status.angle : null;
+      const presence = this._presenceFromEvent(status.last_event_type);
+      const last = records.length ? records[records.length - 1] : null;
+      const lastTs = last ? last.ts : status.last_event_ts || null;
+      const lastDir = last ? last.dir : status.last_event_type === "EXIT" ? "out" : status.last_event_type === "ENTRY" ? "in" : null;
+      return {
+        angle,
+        presence,
+        lastDir,
+        lastTs,
+        total: status.passage_count != null ? status.passage_count : records.length,
+        records,
+      };
+    }
+
+    _presenceFromEvent(t) {
+      if (t === "EXIT") return "outside";
+      if (t === "ENTRY") return "inside";
+      return "unknown";
+    }
+
+    _buildFromEntities() {
+      const hass = this._hass;
+      if (!hass) return null;
+      const e = this._config.entities || {};
+      const st = (id) => (id && hass.states[id] ? hass.states[id] : null);
+      const presenceSt = st(e.presence);
+      const lastSt = st(e.last_event);
+      const angleSt = st(e.angle);
+      const histSt = st(e.history);
+
+      let presence = null;
+      if (presenceSt) {
+        const v = presenceSt.state.toLowerCase();
+        if (v === "inside" || v === "dedans" || v === "in") presence = "inside";
+        else if (v === "outside" || v === "dehors" || v === "out") presence = "outside";
+        else presence = "unknown";
+      } else if (lastSt) {
+        presence = this._presenceFromEvent(lastSt.state);
+      }
+
+      let lastDir = null;
+      let lastTs = null;
+      if (lastSt) {
+        lastDir = lastSt.state === "EXIT" ? "out" : lastSt.state === "ENTRY" ? "in" : null;
+        lastTs = lastSt.attributes && lastSt.attributes.ts ? lastSt.attributes.ts : Math.floor(new Date(lastSt.last_changed).getTime() / 1000);
+      }
+
+      let records = [];
+      if (histSt) {
+        const list = histSt.attributes.passages || histSt.attributes.history || [];
+        records = list.map((p) => (Array.isArray(p) ? { ts: p[0], dir: p[1] } : { ts: p.ts, dir: p.dir }));
+      }
+      if (!lastTs && records.length) {
+        lastTs = records[records.length - 1].ts;
+        lastDir = records[records.length - 1].dir;
+      }
+
+      return {
+        angle: angleSt && !isNaN(parseFloat(angleSt.state)) ? parseFloat(angleSt.state) : null,
+        presence,
+        lastDir,
+        lastTs,
+        total: e.total && st(e.total) ? Number(st(e.total).state) : records.length,
+        peak: e.peak_hour && st(e.peak_hour) ? st(e.peak_hour).state : null,
+        todayIn: e.today_in && st(e.today_in) ? Number(st(e.today_in).state) : null,
+        todayOut: e.today_out && st(e.today_out) ? Number(st(e.today_out).state) : null,
+        records,
+      };
+    }
+
+    _update() {
+      const data = this._config.host ? this._data : this._buildFromEntities();
+      const sig = JSON.stringify(data) + (this._offline ? "|off" : "");
+      if (sig === this._lastSignature) return;
+      this._lastSignature = sig;
+      this._render(data);
+    }
+
+    _fmtTime(ts) {
+      const L = this._lang;
+      if (!ts) return "";
+      const now = Math.floor(Date.now() / 1000);
+      const diff = now - ts;
+      const d = new Date(ts * 1000);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const today = new Date();
+      const isToday = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+      let rel;
+      if (diff < 60) rel = L.now;
+      else if (diff < 3600) rel = `${L.ago} ${Math.floor(diff / 60)} ${L.min}`.trim();
+      else if (diff < 86400) rel = `${L.ago} ${Math.floor(diff / 3600)} ${L.h}`.trim();
+      else rel = `${d.toLocaleDateString(this._config.lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short" })} ${L.at} ${hh}:${mm}`;
+      if (isToday) return `${rel} · ${L.todayAt} ${hh}:${mm}`;
+      return rel;
+    }
+
+    _passagePhrase(dir) {
+      const L = this._lang;
+      return dir === "in" ? `${this._config.cat_name} ${L.cameIn}` : `${this._config.cat_name} ${L.wentOut}`;
+    }
+
+    _presenceLabel(p) {
+      const L = this._lang;
+      if (p === "inside") return L.inside;
+      if (p === "outside") return L.outside;
+      return L.unknown;
+    }
+
+    _presenceIcon(p) {
+      if (p === "inside") return "mdi:home-import-outline";
+      if (p === "outside") return "mdi:home-export-outline";
+      return "mdi:help-circle-outline";
+    }
+
+    _presenceColor(p) {
+      if (p === "inside") return "var(--success-color, #4caf50)";
+      if (p === "outside") return "var(--primary-color, #03a9f4)";
+      return "var(--secondary-text-color, #9e9e9e)";
+    }
+
+    _computeStats(records) {
+      const L = this._lang;
+      const now = new Date();
+      let inCount = 0;
+      let outCount = 0;
+      const hourBuckets = new Array(24).fill(0);
+      for (const r of records) {
+        const d = new Date(r.ts * 1000);
+        hourBuckets[d.getHours()]++;
+        if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+          if (r.dir === "in") inCount++;
+          else outCount++;
+        }
+      }
+      let peak = null;
+      let peakVal = 0;
+      hourBuckets.forEach((v, h) => {
+        if (v > peakVal) {
+          peakVal = v;
+          peak = `${h}h - ${(h + 1) % 24}h`;
+        }
+      });
+      return { inCount, outCount, peak, peakVal };
+    }
+
+    _gaugeSvg(angle) {
+      const a = clamp(angle == null ? 0 : angle, -90, 90);
+      return `
+      <svg viewBox="0 0 120 72" class="gauge">
+        <path d="M12 62 A 48 48 0 0 1 108 62" fill="none" stroke="var(--divider-color, #444)" stroke-width="9" stroke-linecap="round"/>
+        <line x1="60" y1="62" x2="60" y2="20" stroke="var(--primary-text-color, #fff)" stroke-width="3" stroke-linecap="round" transform="rotate(${a} 60 62)"/>
+        <circle cx="60" cy="62" r="5" fill="var(--primary-text-color, #fff)"/>
+      </svg>`;
+    }
+
+    _render(data) {
+      if (!this._root) {
+        this._root = this.attachShadow({ mode: "open" });
+        this._root.innerHTML = `
+        <style>
+          :host { display: block; }
+          .card {
+            background: var(--card-background-color, #1c1c1e);
+            border-radius: var(--ha-card-border-radius, 16px);
+            padding: 16px;
+            color: var(--primary-text-color, #fff);
+            box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.3));
+            font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
+          }
+          .hero { display: flex; align-items: center; gap: 14px; }
+          .hero-icon { --mdc-icon-size: 44px; color: var(--primary-color, #03a9f4); flex-shrink: 0; }
+          .hero-text { flex: 1; min-width: 0; }
+          .presence { font-size: 22px; font-weight: 700; }
+          .last { font-size: 13px; color: var(--secondary-text-color, #aaa); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .gauge-box { text-align: center; flex-shrink: 0; }
+          .gauge { width: 86px; height: 52px; display: block; }
+          .gauge-val { font-size: 13px; font-weight: 600; color: var(--secondary-text-color, #aaa); margin-top: -6px; }
+          .gauge-label { font-size: 10px; color: var(--secondary-text-color, #888); text-transform: uppercase; letter-spacing: .04em; }
+          .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+          .chip {
+            background: var(--ha-card-background, rgba(255,255,255,.06));
+            border: 1px solid var(--divider-color, rgba(255,255,255,.12));
+            border-radius: 12px; padding: 8px 12px; font-size: 12px; flex: 1 1 auto; min-width: 90px;
+          }
+          .chip .k { color: var(--secondary-text-color, #aaa); font-size: 11px; }
+          .chip .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+          .history { margin-top: 14px; }
+          .history-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; }
+          .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
+          .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--divider-color, rgba(255,255,255,.08)); }
+          .row:last-child { border-bottom: none; }
+          .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+          .dot.in { background: var(--success-color, #4caf50); }
+          .dot.out { background: var(--primary-color, #03a9f4); }
+          .phrase { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
+          .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
+        </style>
+        <div class="card"><div class="body"></div></div>`;
+      }
+      const L = this._lang;
+      const body = this._root.querySelector(".body");
+      if (this._offline) {
+        body.innerHTML = `<div class="offline">${L.offline}</div>`;
+        return;
+      }
+      if (!data) {
+        body.innerHTML = `<div class="empty">${L.noData}</div>`;
+        return;
+      }
+      const cfg = this._config;
+      const stats = this._computeStats(data.records || []);
+      const presence = data.presence;
+      const heroLast = data.lastDir
+        ? `${this._passagePhrase(data.lastDir)} · ${this._fmtTime(data.lastTs)}`
+        : "";
+
+      let hero = `
+        <div class="hero">
+          <ha-icon class="hero-icon" icon="${this._presenceIcon(presence)}" style="color:${this._presenceColor(presence)}"></ha-icon>
+          <div class="hero-text">
+            <div class="presence">${this._presenceLabel(presence)}</div>
+            <div class="last">${heroLast}</div>
+          </div>`;
+      if (cfg.show_angle) {
+        hero += `
+          <div class="gauge-box">
+            ${this._gaugeSvg(data.angle)}
+            <div class="gauge-val">${data.angle != null ? data.angle.toFixed(1) + "°" : "—"}</div>
+            <div class="gauge-label">${L.angle}</div>
+          </div>`;
+      }
+      hero += `</div>`;
+
+      let statsHtml = "";
+      if (cfg.show_stats) {
+        const todayIn = data.todayIn != null ? data.todayIn : stats.inCount;
+        const todayOut = data.todayOut != null ? data.todayOut : stats.outCount;
+        const peak = data.peak || (stats.peakVal > 0 ? `${stats.peak} (${stats.peakVal} ${L.passages})` : "—");
+        statsHtml = `
+        <div class="stats">
+          <div class="chip"><div class="k">${L.today}</div><div class="v">${todayIn} ${L.entries} · ${todayOut} ${L.exits}</div></div>
+          <div class="chip"><div class="k">${L.total}</div><div class="v">${data.total != null ? data.total : "—"}</div></div>
+          <div class="chip"><div class="k">${L.peak}</div><div class="v">${peak}</div></div>
+        </div>`;
+      }
+
+      let historyHtml = "";
+      if (cfg.show_history) {
+        const rows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
+        historyHtml = `<div class="history"><div class="history-title">${L.history}</div>`;
+        if (rows.length) {
+          historyHtml += `<div class="history-list">` + rows.map((r) => `
+            <div class="row">
+              <span class="dot ${r.dir}"></span>
+              <span class="phrase">${this._passagePhrase(r.dir)}</span>
+              <span class="time">${this._fmtTime(r.ts)}</span>
+            </div>`).join("") + `</div>`;
+        } else {
+          historyHtml += `<div class="empty">${L.noData}</div>`;
+        }
+        historyHtml += `</div>`;
+      }
+
+      body.innerHTML = hero + statsHtml + historyHtml;
+    }
+  }
+
+  if (!customElements.get(CARD_TAG)) {
+    customElements.define(CARD_TAG, FlapSenseCard);
+  }
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: CARD_TAG,
+    name: "FlapSense Card",
+    description: "Dashboard card for FlapSense (ESP32 cat-flap tracker): cat presence, live flap angle, passage stats and history.",
+    preview: true,
+  });
+})();

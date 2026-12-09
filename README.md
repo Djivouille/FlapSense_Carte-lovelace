@@ -1,0 +1,90 @@
+# FlapSense Card
+
+Lovelace card for [FlapSense](https://github.com/Djivouille) — an ESP32 cat-flap
+tracker. The card reproduces the FlapSense web dashboard inside Home Assistant:
+
+- Cat presence (**inside / outside / unknown**) with the last passage
+- Live **flap angle** gauge
+- **Stats**: today's entries/exits, total passages, peak hour
+- **History** of the last passages
+
+🇫🇷 [Version française](#français)
+
+## Installation (HACS)
+
+1. Open **HACS → ⋮ → Custom repositories**.
+2. Add `https://github.com/Djivouille/FlapSense_Carte-lovelace` as type **Lovelace**.
+3. Install **FlapSense Card** and reload the frontend (clear browser cache if needed).
+4. Add the card to a dashboard: **Add card → search "FlapSense"**.
+
+## Two ways to feed the card
+
+### 1. Via Home Assistant entities (recommended)
+
+Enable **MQTT with Home Assistant auto-discovery** in FlapSense settings
+(*Réglages → Broker MQTT & intégration Home Assistant*), add the **MQTT**
+integration in HA, then point the card at the entities created under the
+FlapSense device:
+
+```yaml
+type: custom:flapsense-card
+cat_name: Krokmou
+lang: fr
+entities:
+  presence: sensor.krokmou_presence        # optional: dedans / dehors / inconnu
+  last_event: sensor.flapsense_last_event  # ENTRY / EXIT
+  angle: sensor.flapsense_angle
+  today_in: sensor.flapsense_today_in
+  today_out: sensor.flapsense_today_out
+  total: sensor.flapsense_total
+  peak_hour: sensor.flapsense_peak_hour
+  history: sensor.flapsense_history        # optional, attribute `passages: [{ts, dir}]`
+```
+
+If `presence` is not set, it is derived from `last_event` (EXIT → outside,
+ENTRY → inside).
+
+### 2. Direct polling of the ESP32 (no MQTT needed)
+
+```yaml
+type: custom:flapsense-card
+cat_name: Krokmou
+lang: fr
+host: http://flapsense.local   # or http://192.168.0.138
+password: mon-mot-de-passe     # optional, only if the dashboard is password-protected
+refresh_interval: 5            # seconds
+```
+
+The card polls `/api/status` (JSON) and `/api/passages` (binary log) exactly
+like the built-in web UI and computes today's counts, peak hour and history
+locally. Note: direct polling from the browser requires the ESP32 to accept
+cross-origin requests (no password, or a token the browser can use).
+
+## Options
+
+| Option | Default | Description |
+|---|---|---|
+| `cat_name` | `Cat` | Cat name used in phrases ("Krokmou est sorti…") |
+| `lang` | `fr` | `fr` or `en` |
+| `host` | — | Base URL of the FlapSense device (direct polling mode) |
+| `password` | — | Dashboard password, if set |
+| `refresh_interval` | `5` | Poll interval in seconds (host mode) |
+| `entities` | `{}` | Entity map (entity mode) |
+| `show_angle` | `true` | Show the flap angle gauge |
+| `show_stats` | `true` | Show the stats chips |
+| `show_history` | `true` | Show the passage history |
+| `history_length` | `8` | Number of history rows |
+
+## Français
+
+Carte Lovelace pour FlapSense (ESP32) : présence du chat (dedans/dehors),
+angle de la chatière en direct, statistiques du jour et historique des passages.
+
+Installation via HACS (dépôt personnalisé de type **Lovelace**), puis deux modes :
+entités Home Assistant (MQTT auto-découverte FlapSense, recommandé) ou
+interrogation directe de l'ESP32 via `host: http://flapsense.local`.
+Voir la section *Options* ci-dessus pour la configuration YAML complète.
+
+## License
+
+MIT

@@ -1,0 +1,6 @@
+{
+  "name": "FlapSense Card",
+  "render_readme": true,
+  "filename": "flapsense-card.js",
+  "homeassistant": "2024.6.0"
+}
