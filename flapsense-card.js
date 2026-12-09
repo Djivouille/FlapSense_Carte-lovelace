@@ -25,6 +25,12 @@
       angle: "Angle de la trappe",
       offline: "FlapSense injoignable",
       noData: "Aucune donnée",
+      presenceTitle: "Dedans ou dehors",
+      presenceSub: "Déduit des passages, une ligne par jour",
+      noPassage: "Aucune donnée de passage enregistrée",
+      sameDirNote: "Deux passages de suite dans le même sens : le chat est passé par ailleurs, la période est inconnue.",
+      d7: "7j",
+      d30: "30j",
       min: "min",
       h: "h",
     },
@@ -51,6 +57,12 @@
       angle: "Flap angle",
       offline: "FlapSense unreachable",
       noData: "No data",
+      presenceTitle: "Inside or outside",
+      presenceSub: "Derived from passages, one line per day",
+      noPassage: "No passage data recorded",
+      sameDirNote: "Two passages in a row in the same direction: the cat went elsewhere, the period is unknown.",
+      d7: "7d",
+      d30: "30d",
       min: "min",
       h: "h",
     },
@@ -94,11 +106,14 @@
           history_length: 8,
           show_angle: true,
           show_stats: true,
+          show_presence: true,
+          presence_range: 7,
           refresh_interval: 5,
           entities: {},
         },
         config
       );
+      this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
       this._eventLog = [];
@@ -376,6 +391,70 @@
       return { inCount, outCount, totalIn, totalOut, avg30: within30 / 30, peak, peakVal };
     }
 
+    _presenceSegments(records, days) {
+      const now = Math.floor(Date.now() / 1000);
+      const start = now - days * 86400;
+      const sorted = (records || []).slice().sort((a, b) => a.ts - b.ts);
+      let state = "unknown";
+      let prevDir = null;
+      let segStart = start;
+      let sameDir = false;
+      const segs = [];
+      for (const r of sorted) {
+        if (r.ts >= start) {
+          segs.push({ from: segStart, to: r.ts, state });
+          segStart = r.ts;
+        }
+        if (prevDir !== null && prevDir === r.dir) {
+          state = "unknown";
+          sameDir = true;
+        } else {
+          state = r.dir === "out" ? "outside" : "inside";
+        }
+        prevDir = r.dir;
+      }
+      segs.push({ from: segStart, to: now, state });
+      return { segs: segs.filter((s) => s.to > start && s.from < now), sameDir };
+    }
+
+    _presenceSvg(records, days) {
+      const L = this._lang;
+      const W = 300;
+      const H = 72;
+      const now = Math.floor(Date.now() / 1000);
+      const start = now - days * 86400;
+      const { segs } = this._presenceSegments(records, days);
+      const x = (t) => ((t - start) / (now - start)) * W;
+      const level = { outside: 4, inside: 28, unknown: 52 };
+      const band = 20;
+      const colors = {
+        outside: "var(--primary-color, #03a9f4)",
+        inside: "var(--success-color, #4caf50)",
+        unknown: "var(--secondary-text-color, #888)",
+      };
+      let rects = "";
+      for (const s of segs) {
+        const x0 = Math.max(0, x(s.from));
+        const x1 = Math.min(W, x(s.to));
+        if (x1 <= x0) continue;
+        const y = level[s.state] || level.unknown;
+        rects += `<rect x="${x0.toFixed(1)}" y="${y}" width="${(x1 - x0).toFixed(1)}" height="${band}" rx="3" fill="${colors[s.state]}" fill-opacity="0.55"/>`;
+      }
+      let ticks = "";
+      const dayMs = 86400;
+      const firstDay = new Date(start * 1000);
+      firstDay.setHours(0, 0, 0, 0);
+      for (let d = new Date(firstDay); d.getTime() / 1000 <= now; d = new Date(d.getTime() + dayMs * 1000)) {
+        const ts = d.getTime() / 1000;
+        if (ts < start) continue;
+        const xx = x(ts);
+        ticks += `<line x1="${xx.toFixed(1)}" y1="${H}" x2="${xx.toFixed(1)}" y2="${H + 4}" stroke="var(--divider-color, #555)"/>`;
+        const lbl = d.toLocaleDateString(this._config.lang === "en" ? "en-GB" : "fr-FR", { weekday: "short", day: "numeric" }).replace(".", "");
+        ticks += `<text x="${xx.toFixed(1)}" y="${H + 13}" font-size="7" fill="var(--secondary-text-color, #999)" text-anchor="middle">${lbl}</text>`;
+      }
+      return `<svg class="presence-chart" viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none">${rects}${ticks}</svg>`;
+    }
+
     _gaugeSvg(angle) {
       const a = clamp(angle == null ? 0 : angle, -90, 90);
       return `
@@ -418,6 +497,18 @@
           .kpi .k { color: var(--secondary-text-color, #aaa); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
           .kpi .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
           .kpi .s { color: var(--secondary-text-color, #999); font-size: 12px; margin-top: 2px; }
+          .presence { margin-top: 16px; }
+          .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+          .presence-title { font-size: 13px; font-weight: 700; }
+          .presence-sub { font-size: 11px; color: var(--secondary-text-color, #999); margin-left: 6px; }
+          .range-toggle { display: inline-flex; border: 1px solid var(--divider-color, rgba(255,255,255,.15)); border-radius: 999px; overflow: hidden; }
+          .range-btn { background: transparent; border: none; color: var(--secondary-text-color, #aaa); font-size: 11px; font-weight: 700; padding: 3px 10px; cursor: pointer; }
+          .range-btn.active { background: var(--primary-color, #03a9f4); color: #fff; }
+          .presence-chart { width: 100%; height: 96px; margin-top: 8px; display: block; }
+          .legend { display: flex; gap: 12px; margin-top: 6px; font-size: 11px; color: var(--secondary-text-color, #aaa); flex-wrap: wrap; }
+          .legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+          .presence-note { font-size: 11px; color: var(--warning-color, #ffb300); margin-top: 6px; }
+          .presence-empty { font-size: 12px; color: var(--secondary-text-color, #999); text-align: center; padding: 18px 0; }
           .history { margin-top: 14px; }
           .history-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; }
           .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
@@ -485,6 +576,32 @@
         </div>`;
       }
 
+      let presenceHtml = "";
+      if (cfg.show_presence) {
+        const recs = data.records || [];
+        const range = this._rangeDays || 7;
+        const { sameDir } = this._presenceSegments(recs, range);
+        const legend = `
+          <div class="legend">
+            <span><span class="sw" style="background:var(--primary-color,#03a9f4)"></span>${L.outside}</span>
+            <span><span class="sw" style="background:var(--success-color,#4caf50)"></span>${L.inside}</span>
+            <span><span class="sw" style="background:var(--secondary-text-color,#888)"></span>${L.unknown}</span>
+          </div>`;
+        presenceHtml = `
+        <div class="presence">
+          <div class="presence-head">
+            <span><span class="presence-title">${L.presenceTitle}</span><span class="presence-sub">${L.presenceSub}</span></span>
+            <span class="range-toggle">
+              <button class="range-btn ${range === 7 ? "active" : ""}" data-range="7">${L.d7}</button>
+              <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
+            </span>
+          </div>
+          ${recs.length ? this._presenceSvg(recs, range) : `<div class="presence-empty">${L.noPassage}</div>`}
+          ${legend}
+          ${sameDir ? `<div class="presence-note">${L.sameDirNote}</div>` : ""}
+        </div>`;
+      }
+
       let historyHtml = "";
       if (cfg.show_history) {
         const rows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
@@ -502,7 +619,14 @@
         historyHtml += `</div>`;
       }
 
-      body.innerHTML = hero + statsHtml + historyHtml;
+      body.innerHTML = hero + statsHtml + presenceHtml + historyHtml;
+      body.querySelectorAll(".range-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          this._rangeDays = Number(b.dataset.range);
+          this._lastSignature = "";
+          this._update();
+        });
+      });
     }
   }
 
