@@ -35,9 +35,9 @@ type: custom:flapsense-card
 cat_name: Krokmou
 lang: fr
 entities:
-  last_event: sensor.mpu6050_smart_flap_last_passage   # state: ENTRY / EXIT
-  total: sensor.mpu6050_smart_flap_passage_count       # state: 69
-  event: event.mpu6050_smart_flap_passage              # live passage events → history
+  last_event: sensor.flapsense_last_passage    # state: ENTRY / EXIT
+  total: sensor.flapsense_passage_count        # state: 69
+  event: event.flapsense_passage               # live passage events → history
   presence: sensor.krokmou_presence                    # optional: dedans / dehors / inconnu
   angle: sensor.flapsense_angle                        # optional, if exposed
   today_in: sensor.flapsense_today_in                  # optional
