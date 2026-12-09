@@ -349,9 +349,7 @@
     }
 
     _presenceIcon(p) {
-      if (p === "inside") return "mdi:home-import-outline";
-      if (p === "outside") return "mdi:home-export-outline";
-      return "mdi:help-circle-outline";
+      return "mdi:cat";
     }
 
     _presenceColor(p) {
@@ -472,12 +470,19 @@
         <style>
           :host { display: block; }
           .card {
+            position: relative;
+            overflow: hidden;
             background: var(--card-background-color, #1c1c1e);
             border-radius: var(--ha-card-border-radius, 16px);
             padding: 16px;
             color: var(--primary-text-color, #fff);
             box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.3));
             font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
+          }
+          .paw-mark {
+            position: absolute; top: 10px; right: 12px;
+            --mdc-icon-size: 26px; color: var(--primary-color, #03a9f4); opacity: .25;
+            pointer-events: none;
           }
           .hero { display: flex; align-items: center; gap: 14px; }
           .hero-icon { --mdc-icon-size: 44px; color: var(--primary-color, #03a9f4); flex-shrink: 0; }
@@ -521,7 +526,7 @@
           .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
         </style>
-        <div class="card"><div class="body"></div></div>`;
+        <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><div class="body"></div></div>`;
       }
       const L = this._lang;
       const body = this._root.querySelector(".body");

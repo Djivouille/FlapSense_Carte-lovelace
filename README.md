@@ -105,6 +105,18 @@ entités Home Assistant (MQTT auto-découverte FlapSense, recommandé) ou
 interrogation directe de l'ESP32 via `host: http://flapsense.local`.
 Voir la section *Options* ci-dessus pour la configuration YAML complète.
 
+## Branding / marketplace icon
+
+The repository ships a paw-print logo: [`icon.svg`](icon.svg) and
+[`icon.png`](icon.png) (512×512, paw on Home Assistant blue).
+
+![FlapSense Card logo](icon.png)
+
+To make it appear as the card's image in the HACS marketplace, set it as the
+repository's **social preview image**: *Repo Settings → General → Social
+preview → Edit → upload `icon.png`*. HACS displays that image for the
+repository entry.
+
 ## License
 
 MIT
