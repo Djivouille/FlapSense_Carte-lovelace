@@ -10,6 +10,9 @@
       wentOut: "est sorti",
       today: "Aujourd’hui",
       total: "Total",
+      avgDay: "Moyenne / jour",
+      over30d: "Sur 30 jours",
+      totalPassages: "Total passages",
       peak: "Heure de pointe",
       history: "Historique",
       entries: "entrées",
@@ -33,6 +36,9 @@
       wentOut: "went out",
       today: "Today",
       total: "Total",
+      avgDay: "Avg / day",
+      over30d: "Over 30 days",
+      totalPassages: "Total passages",
       peak: "Peak hour",
       history: "History",
       entries: "entries",
@@ -281,6 +287,9 @@
         peak: e.peak_hour && st(e.peak_hour) ? st(e.peak_hour).state : null,
         todayIn: e.today_in && st(e.today_in) ? Number(st(e.today_in).state) : null,
         todayOut: e.today_out && st(e.today_out) ? Number(st(e.today_out).state) : null,
+        avgDay: e.avg_day && st(e.avg_day) ? Number(st(e.avg_day).state) : null,
+        totalIn: e.total_in && st(e.total_in) ? Number(st(e.total_in).state) : null,
+        totalOut: e.total_out && st(e.total_out) ? Number(st(e.total_out).state) : null,
         records,
       };
     }
@@ -337,14 +346,20 @@
     }
 
     _computeStats(records) {
-      const L = this._lang;
       const now = new Date();
       let inCount = 0;
       let outCount = 0;
+      let totalIn = 0;
+      let totalOut = 0;
+      let within30 = 0;
+      const cutoff30 = (Date.now() - 30 * 86400 * 1000) / 1000;
       const hourBuckets = new Array(24).fill(0);
       for (const r of records) {
         const d = new Date(r.ts * 1000);
         hourBuckets[d.getHours()]++;
+        if (r.dir === "in") totalIn++;
+        else totalOut++;
+        if (r.ts >= cutoff30) within30++;
         if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
           if (r.dir === "in") inCount++;
           else outCount++;
@@ -358,7 +373,7 @@
           peak = `${h}h - ${(h + 1) % 24}h`;
         }
       });
-      return { inCount, outCount, peak, peakVal };
+      return { inCount, outCount, totalIn, totalOut, avg30: within30 / 30, peak, peakVal };
     }
 
     _gaugeSvg(angle) {
@@ -394,14 +409,15 @@
           .gauge { width: 86px; height: 52px; display: block; }
           .gauge-val { font-size: 13px; font-weight: 600; color: var(--secondary-text-color, #aaa); margin-top: -6px; }
           .gauge-label { font-size: 10px; color: var(--secondary-text-color, #888); text-transform: uppercase; letter-spacing: .04em; }
-          .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-          .chip {
+          .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
+          .kpi {
             background: var(--ha-card-background, rgba(255,255,255,.06));
             border: 1px solid var(--divider-color, rgba(255,255,255,.12));
-            border-radius: 12px; padding: 8px 12px; font-size: 12px; flex: 1 1 auto; min-width: 90px;
+            border-radius: 14px; padding: 12px 14px;
           }
-          .chip .k { color: var(--secondary-text-color, #aaa); font-size: 11px; }
-          .chip .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+          .kpi .k { color: var(--secondary-text-color, #aaa); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+          .kpi .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
+          .kpi .s { color: var(--secondary-text-color, #999); font-size: 12px; margin-top: 2px; }
           .history { margin-top: 14px; }
           .history-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; }
           .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
@@ -454,12 +470,18 @@
       if (cfg.show_stats) {
         const todayIn = data.todayIn != null ? data.todayIn : stats.inCount;
         const todayOut = data.todayOut != null ? data.todayOut : stats.outCount;
-        const peak = data.peak || (stats.peakVal > 0 ? `${stats.peak} (${stats.peakVal} ${L.passages})` : "—");
+        const avg = data.avgDay != null ? data.avgDay : stats.avg30;
+        const peak = data.peak || stats.peak || "—";
+        const peakSub = stats.peakVal > 0 ? `${stats.peakVal} ${L.passages}` : "";
+        const totalIn = data.totalIn != null ? data.totalIn : stats.totalIn;
+        const totalOut = data.totalOut != null ? data.totalOut : stats.totalOut;
+        const totalSub = (totalIn > 0 || totalOut > 0) ? `${totalIn} ${L.entries} · ${totalOut} ${L.exits}` : "";
         statsHtml = `
-        <div class="stats">
-          <div class="chip"><div class="k">${L.today}</div><div class="v">${todayIn} ${L.entries} · ${todayOut} ${L.exits}</div></div>
-          <div class="chip"><div class="k">${L.total}</div><div class="v">${data.total != null ? data.total : "—"}</div></div>
-          <div class="chip"><div class="k">${L.peak}</div><div class="v">${peak}</div></div>
+        <div class="kpis">
+          <div class="kpi"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${L.entries} · ${todayOut} ${L.exits}</div></div>
+          <div class="kpi"><div class="k">${L.avgDay}</div><div class="v">${avg.toFixed(1)}</div><div class="s">${L.over30d}</div></div>
+          <div class="kpi"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
+          <div class="kpi"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
         </div>`;
       }
 

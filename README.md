@@ -81,7 +81,13 @@ cross-origin requests (no password, or a token the browser can use).
 | `host` | — | Base URL of the FlapSense device (direct polling mode) |
 | `password` | — | Dashboard password, if set |
 | `refresh_interval` | `5` | Poll interval in seconds (host mode) |
-| `entities` | `{}` | Entity map (entity mode); supports `last_event`, `total`, `event` (live history), `presence`, `angle`, `today_in`, `today_out`, `peak_hour`, `history` |
+| `entities` | `{}` | Entity map (entity mode); supports `last_event`, `total`, `event` (live history), `presence`, `angle`, `today_in`, `today_out`, `avg_day`, `total_in`, `total_out`, `peak_hour`, `history` |
+
+The card shows the 4 KPI blocks from the FlapSense **Stats** page: *Today*
+(entries · exits), *Average/day* (over 30 days), *Peak hour* (with passage
+count) and *Total passages* (entries · exits). In host mode they are computed
+from the passage log; in entity mode they come from the optional entities
+above.
 | `show_angle` | `true` | Show the flap angle gauge |
 | `show_stats` | `true` | Show the stats chips |
 | `show_history` | `true` | Show the passage history |
