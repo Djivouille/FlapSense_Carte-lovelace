@@ -593,9 +593,9 @@
     }
 
     _presenceColor(p) {
-      if (p === "inside") return "var(--success-color, #4fc3f7)";
-      if (p === "outside") return "var(--primary-color, #8bc34a)";
-      return "var(--secondary-text-color, #d0d0d0)";
+      if (p === "inside") return "#4fc3f7";
+      if (p === "outside") return "#8bc34a";
+      return "#d0d0d0";
     }
 
     _computeStats(records) {
@@ -666,8 +666,8 @@
       const level = { outside: 4, inside: 28, unknown: 52 };
       const band = 20;
       const colors = {
-        outside: "var(--primary-color, #8bc34a)",
-        inside: "var(--success-color, #4fc3f7)",
+        outside: "#8bc34a",
+        inside: "#4fc3f7",
         unknown: "var(--secondary-text-color, #888)",
       };
       let rects = "";
@@ -941,8 +941,8 @@
           .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--divider-color, rgba(255,255,255,.08)); }
           .row:last-child { border-bottom: none; }
           .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-          .dot.in { background: var(--success-color, #4fc3f7); }
-          .dot.out { background: var(--primary-color, #4fc3f7); }
+          .dot.in { background: #4fc3f7; }
+          .dot.out { background: #8bc34a; }
           .phrase { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
