@@ -259,8 +259,7 @@
       const start = new Date(end.getTime() - 30 * 86400 * 1000);
       let got = 0;
       const logbookQueries = [
-        { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId], event_types: [entityId] },
-        { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), event_types: [entityId] },
+        { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId] },
       ];
       for (const q of logbookQueries) {
         try {
