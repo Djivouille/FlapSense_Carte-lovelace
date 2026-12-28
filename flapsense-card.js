@@ -686,23 +686,41 @@
         const s0 = d0.getTime() / 1000;
         const s1 = d1 / 1000;
         let bars = "";
+        let durIn = 0;
+        let durOut = 0;
+        let durUnk = 0;
         for (const s of segs) {
           const a = Math.max(s.from, s0);
           const b = Math.min(s.to, s1);
           if (b <= a) continue;
           const w = ((b - a) / 86400) * 100;
           bars += `<span style="width:${w.toFixed(2)}%;background:${colors[s.state] || colors.unknown}"></span>`;
+          if (s.state === "inside") durIn += b - a;
+          else if (s.state === "outside") durOut += b - a;
+          else durUnk += b - a;
         }
         if (!bars) bars = `<span style="width:100%;background:${colors.unknown}"></span>`;
+        const tot = durIn + durOut + durUnk;
+        let pct = "";
+        if (tot > 0) {
+          const pIn = Math.round((durIn / tot) * 100);
+          const pOut = Math.round((durOut / tot) * 100);
+          pct = `<span class="daybar-pct">` +
+            (durIn > 0 ? `<span><i style="background:${colors.inside}"></i>${pIn}%</span>` : "") +
+            (durOut > 0 ? `<span><i style="background:${colors.outside}"></i>${pOut}%</span>` : "") +
+            `</span>`;
+        } else {
+          pct = `<span class="daybar-pct"></span>`;
+        }
         let lbl;
         if (longLabels) {
           lbl = d0.toLocaleDateString(locale, { weekday: "long", day: "numeric" }).toLowerCase();
         } else {
           lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
         }
-        rows += `<div class="daybar-row"><span class="daybar-label${longLabels ? " long" : ""}">${lbl}</span><div class="daybar">${bars}<span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span></div></div>`;
+        rows += `<div class="daybar-row"><span class="daybar-label${longLabels ? " long" : ""}">${lbl}</span><div class="daybar">${bars}<span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span></div>${pct}</div>`;
       }
-      const axis = `<div class="daybar-row"><span class="daybar-label"></span><div class="daybar daybar-axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></div>`;
+      const axis = `<div class="daybar-row"><span class="daybar-label"></span><div class="daybar daybar-axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div><span class="daybar-pct" style="font-size:9px">% dedans/dehors</span></div>`;
       return axis + rows;
     }
 
@@ -810,6 +828,8 @@
           .daybar span { display: block; height: 100%; }
           .daybar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.28); }
           .daybar-axis { height: 14px; background: transparent; display: flex; justify-content: space-between; font-size: 9px; color: var(--secondary-text-color, #888); padding: 0 2px; }
+          .daybar-pct { width: 104px; flex-shrink: 0; font-size: 10px; color: var(--secondary-text-color, #aaa); display: flex; gap: 7px; align-items: center; }
+          .daybar-pct i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 3px; }
           .presence { margin-top: 16px; }
           .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
           .presence-title { font-size: 13px; font-weight: 700; }
