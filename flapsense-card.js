@@ -151,6 +151,7 @@
           presence_range: 7,
           show_daystats: true,
           daystats_range: 7,
+          daystats_open: false,
           show_link: true,
           link_url: null,
           link_name: null,
@@ -168,6 +169,7 @@
       }
       this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
       this._statsRange = this._config.daystats_range === 30 ? 30 : 7;
+      this._statsOpen = !!this._config.daystats_open;
       this._settingsOpen = !!this._config.settings_open;
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
@@ -1067,21 +1069,27 @@
       if (cfg.show_daystats) {
         const srange = this._statsRange || 7;
         const recs2 = data.records || [];
+        const statsOpen = !!this._statsOpen;
         daystatsHtml = `
         <div class="daystats">
-          <div class="presence-head">
-            <span title="${L.tipStats}"><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
-            <span class="range-toggle">
-              <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
-              <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
+          <div class="presence-head stats-toggle" data-toggle="stats" title="${L.tipStats}" style="cursor:pointer">
+            <span><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
+            <span style="display:inline-flex;align-items:center;gap:8px">
+              <span class="range-toggle" style="${statsOpen ? "" : "display:none"}">
+                <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
+                <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
+              </span>
+              <ha-icon class="chev" icon="${statsOpen ? "mdi:chevron-up" : "mdi:chevron-down"}" style="--mdc-icon-size:18px;color:var(--secondary-text-color,#aaa)"></ha-icon>
             </span>
           </div>
+          <div class="stats-body" style="${statsOpen ? "" : "display:none"}">
           ${recs2.length ? this._dayPctChart(recs2, srange) + `
           <div class="legend">
             <span><span class="sw" style="background:#4fc3f7"></span>${L.inside}</span>
             <span><span class="sw" style="background:#8bc34a"></span>${L.outside}</span>
             <span><span class="sw" style="background:#d0d0d0"></span>${L.unknown}</span>
           </div>` : `<div class="presence-empty">${L.noPassage}</div>`}
+          </div>
         </div>`;
       }
 
@@ -1123,6 +1131,14 @@
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
       }
+      body.querySelectorAll(".stats-toggle").forEach((b) => {
+        b.addEventListener("click", (ev) => {
+          if (ev.target.closest(".range-btn")) return;
+          this._statsOpen = !this._statsOpen;
+          this._lastSignature = "";
+          this._update();
+        });
+      });
       body.querySelectorAll(".history-more").forEach((b) => {
         b.addEventListener("click", () => {
           this._historyExpanded = true;

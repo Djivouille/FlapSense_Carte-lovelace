@@ -101,7 +101,8 @@ above.
 | `link_url` | `host` or `http://flapsense.local/` | URL opened by the button |
 | `link_name` | `<cat_name> (FlapSense)` | Button label |
 | `show_daystats` | `true` | Show the **Statistiques** section: one 24h horizontal bar per day, colored by presence (inside/outside/unknown) |
-| `daystats_range` | `7` | Default day-bars range: `7` or `30` days (toggle in the section header) |
+| `daystats_range` | `7` | Default chart range: `7` or `30` days (toggle in the section header) |
+| `daystats_open` | `false` | Statistiques section expanded by default (`false` = collapsed, click the header to expand) |
 
 ## Français
 
