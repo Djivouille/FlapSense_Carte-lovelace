@@ -34,6 +34,9 @@
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat par jour (24h)",
       settingsTitle: "Paramètres",
+      angleHist: "Historique des inclinaisons (session)",
+      minLbl: "min",
+      maxLbl: "max",
       min: "min",
       h: "h",
     },
@@ -69,6 +72,9 @@
       statsTitle: "Statistics",
       statsSub: "Cat presence time per day (24h)",
       settingsTitle: "Settings",
+      angleHist: "Tilt history (session)",
+      minLbl: "min",
+      maxLbl: "max",
       min: "min",
       h: "h",
     },
@@ -377,7 +383,15 @@
 
     _update() {
       const data = this._config.host ? this._data : this._buildFromEntities();
-      const sig = JSON.stringify(data) + (this._offline ? "|off" : "");
+      if (data && typeof data.angle === "number") {
+        const nowMs = Date.now();
+        const log = this._angleLog || [];
+        if (!log.length || nowMs - log[log.length - 1].ts > 2000) {
+          log.push({ ts: nowMs, angle: data.angle });
+          this._angleLog = log.slice(-120);
+        }
+      }
+      const sig = JSON.stringify(data) + (this._offline ? "|off" : "") + (this._angleLog || []).length;
       if (sig === this._lastSignature) return;
       this._lastSignature = sig;
       this._render(data);
@@ -547,6 +561,27 @@
       return rows;
     }
 
+    _sparklineSvg(samples) {
+      if (!samples || samples.length < 2) return "";
+      const W = 260;
+      const H = 40;
+      const angles = samples.map((s) => s.angle);
+      const min = Math.min(...angles);
+      const max = Math.max(...angles);
+      const span = max - min || 1;
+      const pts = samples.map((s, i) => {
+        const x = (i / (samples.length - 1)) * W;
+        const y = H - 4 - ((s.angle - min) / span) * (H - 8);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const zeroY = H - 4 - ((0 - min) / span) * (H - 8);
+      return `<svg viewBox="0 0 ${W} ${H}" class="sparkline" preserveAspectRatio="none">
+        <line x1="0" y1="${zeroY.toFixed(1)}" x2="${W}" y2="${zeroY.toFixed(1)}" stroke="var(--divider-color,#555)" stroke-dasharray="3 3"/>
+        <polyline points="${pts.join(" ")}" fill="none" stroke="var(--primary-color,#03a9f4)" stroke-width="1.6"/>
+      </svg>
+      <div class="spark-stats">${this._lang.minLbl} ${min.toFixed(1)}° · ${this._lang.maxLbl} ${max.toFixed(1)}°</div>`;
+    }
+
     _gaugeSvg(angle) {
       const a = clamp(angle == null ? 0 : angle, -90, 90);
       return `
@@ -600,6 +635,10 @@
           .settings-gauge .gauge { width: 120px; height: 72px; }
           .settings-gauge .gauge-val { font-size: 16px; }
           .settings-gauge .gauge-label { font-size: 11px; }
+          .angle-hist { margin-top: 10px; border-top: 1px solid var(--divider-color, rgba(255,255,255,.1)); padding-top: 8px; }
+          .angle-hist-title { font-size: 11px; color: var(--secondary-text-color, #999); margin-bottom: 4px; }
+          .sparkline { width: 100%; height: 40px; display: block; }
+          .spark-stats { font-size: 11px; color: var(--secondary-text-color, #999); margin-top: 2px; }
           .hero { display: flex; align-items: center; gap: 14px; }
           .hero-icon { --mdc-icon-size: 44px; color: var(--primary-color, #03a9f4); flex-shrink: 0; }
           .hero-text { flex: 1; min-width: 0; }
@@ -688,6 +727,7 @@
               <div class="gauge-label">${L.angle}</div>
             </div>
           </div>
+          ${this._angleLog && this._angleLog.length > 1 ? `<div class="angle-hist"><div class="angle-hist-title">${L.angleHist}</div>${this._sparklineSvg(this._angleLog)}</div>` : ""}
         </div>`;
       }
 
