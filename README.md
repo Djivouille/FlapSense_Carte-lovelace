@@ -160,11 +160,14 @@ statistiques, logbook).
 - [x] Historique des passages via logbook HA (`event.flapsense_passage`) + événements live
 - [x] Bouton-lien vers le site local FlapSense
 - [x] Logo patte (icon.png/svg) + workflow de release automatique sur tag `v*`
+- [ ] Seuils de faux positifs visibles dans ⚙ Paramètres (amplitudes intérieur/extérieur du firmware, corrélés au sparkline d'angles)
+- [ ] Courbe d'angle longue durée dans la carte (historique HA de `sensor.flapsense_angle` via REST `/api/history/period`)
 - [ ] Éditeur visuel de la carte (UI editor) dans le picker Lovelace
-- [ ] Courbe d'angle longue durée directement dans la carte (via `sensor.flapsense_angle` + historique HA)
+- [ ] Soumission au registre HACS par défaut (`hacs/default`) + social preview `icon.png`
+- [ ] Captures d'écran du dashboard avec la carte dans le README (fiche marketplace)
+- [ ] Vidéo / GIF de démo
 - [ ] Graphique « heure de pointe » 24h (heatmap) comme la page Stats
 - [ ] Traductions complètes (hors fr/en) + thèmes personnalisables
-- [ ] Publication sur le marketplace HACS par défaut (soumission `hacs/default`)
 
 ## Branding / marketplace icon
 
