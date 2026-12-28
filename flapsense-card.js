@@ -75,10 +75,16 @@
       return {
         type: `custom:${CARD_TAG}`,
         cat_name: "Krokmou",
+        lang: "fr",
         show_history: true,
         show_angle: true,
         show_stats: true,
-        entities: {},
+        show_presence: true,
+        entities: {
+          last_event: "sensor.flapsense_last_passage",
+          total: "sensor.flapsense_passage_count",
+          event: "event.flapsense_passage",
+        },
       };
     }
 
