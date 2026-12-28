@@ -705,17 +705,28 @@
         const idx = days - 1 - i;
         const x = idx * slot + (slot - bw) / 2;
         let y = chartH;
+        let topY = chartH;
         if (tot > 0) {
           const hIn = (durIn / tot) * chartH;
           const hOut = (durOut / tot) * chartH;
           const hUnk = (durUnk / tot) * chartH;
           if (hIn > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hIn).toFixed(1)}" width="${bw.toFixed(1)}" height="${hIn.toFixed(1)}" fill="${colors.inside}" rx="1"/>`; y -= hIn; }
           if (hOut > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hOut).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOut.toFixed(1)}" fill="${colors.outside}" rx="1"/>`; y -= hOut; }
-          if (hUnk > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hUnk).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(hUnk, 1).toFixed(1)}" fill="${colors.unknown}" rx="1"/>`; }
+          if (hUnk > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hUnk).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(hUnk, 1).toFixed(1)}" fill="${colors.unknown}" rx="1"/>`; y -= hUnk; }
+          topY = y;
         }
         if (idx % labelEvery === 0) {
           const lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
           labels += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" font-size="7" fill="var(--secondary-text-color,#999)" text-anchor="middle">${lbl}</text>`;
+          if (tot > 0) {
+            const pIn = Math.round((durIn / tot) * 100);
+            const pOut = Math.round((durOut / tot) * 100);
+            const ly = topY - 3 > 8 ? topY - 3 : 8;
+            const pctTxt = (durIn > 0 ? `<tspan fill="${colors.inside}">${pIn}%</tspan>` : "") +
+              (durIn > 0 && durOut > 0 ? `<tspan fill="var(--secondary-text-color,#999)">/</tspan>` : "") +
+              (durOut > 0 ? `<tspan fill="${colors.outside}">${pOut}%</tspan>` : "");
+            if (pctTxt) labels += `<text x="${(x + bw / 2).toFixed(1)}" y="${ly}" font-size="7" font-weight="700" text-anchor="middle">${pctTxt}</text>`;
+          }
         }
       }
       const axis = [0, 50, 100].map((p) => {
