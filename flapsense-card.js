@@ -276,17 +276,14 @@
         if (!when) continue;
         const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
         if (!ts || isNaN(ts)) continue;
-        let raw = String(
-          (e.event_data && (e.event_data.event || e.event_data.dir)) ||
-          (e.data && (e.data.event || e.data.dir)) ||
-          (e.attributes && (e.attributes.event || e.attributes.dir)) ||
-          e.event_type ||
-          e.state || ""
+        const pick = (o) => (o && typeof o === "object" ? String(o.event || o.dir || "") : String(o || ""));
+        let raw = (
+          pick(e.event_data) || pick(e.data) || pick(e.attributes) || String(e.event_type || "") || pick(e.state)
         ).toUpperCase();
         if (raw.startsWith("{")) {
           try {
             const j = JSON.parse(raw);
-            raw = String((j.event || j.dir || "")).toUpperCase();
+            raw = String(j.event || j.dir || "").toUpperCase();
           } catch (err) {}
         }
         const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
@@ -353,11 +350,11 @@
           this._mergeEventRecords(this._parseEventEntries(list));
           got = (this._eventLog || []).length - before;
           console.info("[flapsense-card] logbook/get_events", entityId, "->", got, "records");
-          if (got > 0) { this._historyFetched = true; break; }
         } catch (e) {
           console.info("[flapsense-card] logbook/get_events failed:", e.message || e);
         }
       }
+      this._historyFetched = true;
       if (this._eventLog && this._eventLog.length) {
         const oldest = this._eventLog[this._eventLog.length - 1];
         console.info("[flapsense-card] records range:", new Date(oldest.ts * 1000).toISOString(), "-> now, total", this._eventLog.length);
