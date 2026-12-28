@@ -160,7 +160,40 @@
         this._subscribeEvent(this._config.entities.event);
         this._fetchEventHistory(this._config.entities.event);
       }
+      if (this._config && this._config.entities && this._config.entities.last_event) {
+        this._fetchSensorHistory(this._config.entities.last_event);
+      }
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _fetchSensorHistory(entityId) {
+      if (this._sensorHistFetched || !this._hass || !this._hass.callWS) return;
+      this._sensorHistFetched = true;
+      try {
+        const end = new Date();
+        const start = new Date(end.getTime() - 30 * 86400 * 1000);
+        const res = await this._hass.callWS({
+          type: "history/period",
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          entity_id: entityId,
+        });
+        let list = [];
+        if (Array.isArray(res)) list = Array.isArray(res[0]) ? res[0] : res;
+        else if (res && typeof res === "object") list = res[entityId] || Object.values(res)[0] || [];
+        const recs = [];
+        for (const s of list) {
+          const when = s.last_changed || s.last_updated || s.when;
+          if (!when) continue;
+          const ts = Math.floor(new Date(when).getTime() / 1000);
+          const raw = String(s.state || "").toUpperCase();
+          const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
+          if (dir && ts && !isNaN(ts)) recs.push({ ts, dir });
+        }
+        this._mergeEventRecords(recs);
+      } catch (e) {
+        this._sensorHistFetched = false;
+      }
     }
 
     _parseEventEntries(list) {
