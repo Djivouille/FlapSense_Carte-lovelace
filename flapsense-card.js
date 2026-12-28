@@ -188,6 +188,7 @@
       if (this._config && this._config.entities && this._config.entities.event) {
         this._subscribeEvent(this._config.entities.event);
         this._fetchEventHistory(this._config.entities.event);
+        this._fetchEventRest(this._config.entities.event);
       }
       if (this._config && this._config.entities && this._config.entities.last_event) {
         this._fetchSensorHistory(this._config.entities.last_event);
@@ -303,6 +304,30 @@
       this._eventLog = this._eventLog.slice(0, 200);
       this._lastSignature = "";
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _fetchEventRest(entityId) {
+      if (this._eventRestFetched || !this._hass || !this._hass.callApi) return;
+      this._eventRestFetched = true;
+      try {
+        const res = await this._hass.callApi("GET", "events/" + encodeURIComponent(entityId));
+        const list = Array.isArray(res) ? res : (res && res.events) || [];
+        const recs = [];
+        for (const e of list) {
+          const when = e.time_fired || e.time || e.when;
+          if (!when) continue;
+          const ts = Math.floor(new Date(when).getTime() / 1000);
+          const d = e.data || e.event_data || {};
+          const raw = String(d.event || d.dir || "").toUpperCase();
+          const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
+          if (dir && ts && !isNaN(ts)) recs.push({ ts, dir });
+        }
+        console.info("[flapsense-card] REST events/" + entityId + " ->", recs.length, "records");
+        this._mergeEventRecords(recs);
+      } catch (e) {
+        console.info("[flapsense-card] REST events failed:", e.message || e);
+        this._eventRestFetched = false;
+      }
     }
 
     async _fetchEventHistory(entityId) {
