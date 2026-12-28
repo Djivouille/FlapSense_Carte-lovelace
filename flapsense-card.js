@@ -837,6 +837,10 @@
             --mdc-icon-size: 26px; color: var(--primary-color, #03a9f4); opacity: .25;
             pointer-events: none;
           }
+          .cat-badge {
+            position: absolute; top: 10px; right: 42px;
+            --mdc-icon-size: 24px; pointer-events: none;
+          }
           .gear-btn {
             position: absolute; top: 8px; right: 8px;
             background: transparent; border: none; cursor: pointer;
@@ -910,7 +914,7 @@
           .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
         </style>
-        <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><button class="gear-btn" id="flapsense-gear" title="Paramètres"><ha-icon icon="mdi:cog"></ha-icon></button><div class="body"></div></div>`;
+        <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><ha-icon class="cat-badge" id="flapsense-cat" icon="mdi:cat"></ha-icon><button class="gear-btn" id="flapsense-gear" title="Paramètres"><ha-icon icon="mdi:cog"></ha-icon></button><div class="body"></div></div>`;
         if (!this._gearBound) {
           this._gearBound = true;
           this._root.querySelector("#flapsense-gear").addEventListener("click", () => {
@@ -1071,6 +1075,8 @@
       body.innerHTML = hero + settingsHtml + statsHtml + presenceHtml + daystatsHtml + historyHtml + linkHtml;
       const gear = this._root.querySelector("#flapsense-gear");
       if (gear) gear.classList.toggle("open", !!this._settingsOpen);
+      const catBadge = this._root.querySelector("#flapsense-cat");
+      if (catBadge) catBadge.style.color = this._presenceColor(data.presence);
       const linkBtn = body.querySelector("#flapsense-link");
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
