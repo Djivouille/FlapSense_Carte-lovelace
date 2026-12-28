@@ -908,7 +908,7 @@
           .kpi .s { color: var(--secondary-text-color, #999); font-size: 12px; margin-top: 2px; }
           .donut-box { display: flex; justify-content: center; margin-top: 4px; }
           .donut { width: 56px; height: 56px; }
-          .donut-legend { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+          .donut-legend { display: flex; gap: 8px; justify-content: center; flex-wrap: nowrap; white-space: nowrap; font-size: 11px; }
           .donut-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 3px; }
           .daystats { margin-top: 16px; }
           .daybar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
