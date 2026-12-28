@@ -31,6 +31,8 @@
       sameDirNote: "Deux passages de suite dans le même sens : le chat est passé par ailleurs, la période est inconnue.",
       d7: "7j",
       d30: "30j",
+      statsTitle: "Statistiques",
+      statsSub: "Temps de présence du chat par jour (24h)",
       min: "min",
       h: "h",
     },
@@ -63,6 +65,8 @@
       sameDirNote: "Two passages in a row in the same direction: the cat went elsewhere, the period is unknown.",
       d7: "7d",
       d30: "30d",
+      statsTitle: "Statistics",
+      statsSub: "Cat presence time per day (24h)",
       min: "min",
       h: "h",
     },
@@ -114,6 +118,8 @@
           show_stats: true,
           show_presence: true,
           presence_range: 7,
+          show_daystats: true,
+          daystats_range: 7,
           show_link: true,
           link_url: null,
           link_name: null,
@@ -129,6 +135,7 @@
         this._config.link_name = `${this._config.cat_name} (FlapSense)`;
       }
       this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
+      this._statsRange = this._config.daystats_range === 30 ? 30 : 7;
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
       this._eventLog = [];
@@ -508,6 +515,34 @@
       return `<svg class="presence-chart" viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none">${rects}${ticks}</svg>`;
     }
 
+    _dayBarsHtml(records, days) {
+      const L = this._lang;
+      const locale = this._config.lang === "en" ? "en-GB" : "fr-FR";
+      const now = new Date();
+      const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const { segs } = this._presenceSegments(records, days);
+      const colors = { outside: "var(--primary-color, #03a9f4)", inside: "var(--success-color, #4caf50)", unknown: "var(--secondary-text-color, #777)" };
+      let rows = "";
+      for (let i = days - 1; i >= 0; i--) {
+        const d0 = new Date(today0.getTime() - i * 86400000);
+        const d1 = i === 0 ? now.getTime() : d0.getTime() + 86400000;
+        const s0 = d0.getTime() / 1000;
+        const s1 = d1 / 1000;
+        let bars = "";
+        for (const s of segs) {
+          const a = Math.max(s.from, s0);
+          const b = Math.min(s.to, s1);
+          if (b <= a) continue;
+          const w = ((b - a) / 86400) * 100;
+          bars += `<span style="width:${w.toFixed(2)}%;background:${colors[s.state] || colors.unknown}"></span>`;
+        }
+        if (!bars) bars = `<span style="width:100%;background:${colors.unknown}"></span>`;
+        const lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
+        rows += `<div class="daybar-row"><span class="daybar-label">${lbl}</span><div class="daybar">${bars}</div></div>`;
+      }
+      return rows;
+    }
+
     _gaugeSvg(angle) {
       const a = clamp(angle == null ? 0 : angle, -90, 90);
       return `
@@ -565,6 +600,11 @@
           .kpi .k { color: var(--secondary-text-color, #aaa); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
           .kpi .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
           .kpi .s { color: var(--secondary-text-color, #999); font-size: 12px; margin-top: 2px; }
+          .daystats { margin-top: 16px; }
+          .daybar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+          .daybar-label { width: 58px; flex-shrink: 0; font-size: 11px; color: var(--secondary-text-color, #aaa); text-align: right; }
+          .daybar { flex: 1; height: 14px; border-radius: 5px; background: rgba(255,255,255,.05); overflow: hidden; display: flex; }
+          .daybar span { display: block; height: 100%; }
           .presence { margin-top: 16px; }
           .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
           .presence-title { font-size: 13px; font-weight: 700; }
@@ -670,6 +710,23 @@
         </div>`;
       }
 
+      let daystatsHtml = "";
+      if (cfg.show_daystats) {
+        const srange = this._statsRange || 7;
+        const recs2 = data.records || [];
+        daystatsHtml = `
+        <div class="daystats">
+          <div class="presence-head">
+            <span><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
+            <span class="range-toggle">
+              <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
+              <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
+            </span>
+          </div>
+          ${recs2.length ? this._dayBarsHtml(recs2, srange) : `<div class="presence-empty">${L.noPassage}</div>`}
+        </div>`;
+      }
+
       let historyHtml = "";
       if (cfg.show_history) {
         const rows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
@@ -692,14 +749,15 @@
         linkHtml = `<button class="link-btn" id="flapsense-link"><ha-icon icon="mdi:cat"></ha-icon><span>${cfg.link_name}</span></button>`;
       }
 
-      body.innerHTML = hero + statsHtml + presenceHtml + historyHtml + linkHtml;
+      body.innerHTML = hero + statsHtml + presenceHtml + daystatsHtml + historyHtml + linkHtml;
       const linkBtn = body.querySelector("#flapsense-link");
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
       }
       body.querySelectorAll(".range-btn").forEach((b) => {
         b.addEventListener("click", () => {
-          this._rangeDays = Number(b.dataset.range);
+          if (b.dataset.kind === "stats") this._statsRange = Number(b.dataset.range);
+          else this._rangeDays = Number(b.dataset.range);
           this._lastSignature = "";
           this._update();
         });
