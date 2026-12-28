@@ -35,7 +35,9 @@
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat par jour (24h)",
       settingsTitle: "Paramètres",
-      tipToday: "Passages de la chatière aujourd'hui (entrées · sorties) et temps passé dedans / dehors aujourd'hui",
+      tipToday: "Passages de la chatière aujourd'hui (entrées · sorties)",
+      kpiTime: "Temps aujourd’hui",
+      tipTime: "Répartition du temps passé dedans / dehors / inconnu aujourd’hui",
       tipAvg: "Moyenne de passages par jour sur les 30 derniers jours",
       tipPeak: "Tranche horaire avec le plus de passages",
       tipTotal: "Nombre total de passages enregistrés (entrées · sorties)",
@@ -82,7 +84,9 @@
       statsTitle: "Statistics",
       statsSub: "Cat presence time per day (24h)",
       settingsTitle: "Settings",
-      tipToday: "Flap passages today (entries · exits) and time spent inside / outside today",
+      tipToday: "Flap passages today (entries · exits)",
+      kpiTime: "Time today",
+      tipTime: "Breakdown of time spent inside / outside / unknown today",
       tipAvg: "Average passages per day over the last 30 days",
       tipPeak: "Hour slot with the most passages",
       tipTotal: "Total recorded passages (entries · exits)",
@@ -540,6 +544,20 @@
       return `${h}h${String(mm).padStart(2, "0")}`;
     }
 
+    _donutSvg(pIn, pOut, pUnk) {
+      const C = { inside: "#4fc3f7", outside: "#8bc34a", unknown: "#d0d0d0" };
+      const r = 15.9155;
+      const seg = (pct, color, offset) =>
+        pct > 0 ? `<circle cx="21" cy="21" r="${r}" fill="transparent" stroke="${color}" stroke-width="7" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${offset}"/>` : "";
+      const s1 = seg(pIn, C.inside, 25);
+      const s2 = seg(pOut, C.outside, 25 - pIn);
+      const s3 = seg(pUnk, C.unknown, 25 - pIn - pOut);
+      return `<svg viewBox="0 0 42 42" class="donut">
+        ${s3}${s2}${s1}
+        <text x="21" y="24" text-anchor="middle" font-size="8" font-weight="700" fill="var(--primary-text-color,#fff)">${pIn}%</text>
+      </svg>`;
+    }
+
     _todayTimes(records) {
       const now = new Date();
       const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
@@ -884,6 +902,10 @@
           .kpi .k { color: var(--secondary-text-color, #aaa); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
           .kpi .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
           .kpi .s { color: var(--secondary-text-color, #999); font-size: 12px; margin-top: 2px; }
+          .donut-box { display: flex; justify-content: center; margin-top: 4px; }
+          .donut { width: 56px; height: 56px; }
+          .donut-legend { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+          .donut-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 3px; }
           .daystats { margin-top: 16px; }
           .daybar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
           .daybar-label { width: 58px; flex-shrink: 0; font-size: 11px; color: var(--secondary-text-color, #aaa); text-align: right; }
@@ -990,12 +1012,25 @@
         const todayEntryWord = this._config.lang === "en" ? (todayIn === 1 ? "entry" : "entries") : (todayIn === 1 ? "entrée" : "entrées");
         const todayExitWord = this._config.lang === "en" ? (todayOut === 1 ? "exit" : "exits") : (todayOut === 1 ? "sortie" : "sorties");
         const times = this._todayTimes(data.records || []);
-        const timeSub = (times.inside > 0 || times.outside > 0)
-          ? `<div class="s">⏱ ${this._fmtDur(times.inside)} ${L.inside.toLowerCase()} · ${this._fmtDur(times.outside)} ${L.outside.toLowerCase()}</div>`
-          : "";
+        const elapsed = (Date.now() / 1000) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() / 1000;
+        const tUnk = Math.max(0, elapsed - times.inside - times.outside);
+        const tTot = times.inside + times.outside + tUnk;
+        const pIn = tTot > 0 ? Math.round((times.inside / tTot) * 100) : 0;
+        const pOut = tTot > 0 ? Math.round((times.outside / tTot) * 100) : 0;
+        const pUnk = 100 - pIn - pOut;
+        const timeKpi = tTot > 0 ? `
+          <div class="kpi" title="${L.tipTime}">
+            <div class="k">${L.kpiTime}</div>
+            <div class="donut-box">${this._donutSvg(pIn, pOut, Math.max(0, pUnk))}</div>
+            <div class="s donut-legend">
+              <span><i style="background:#4fc3f7"></i>${pIn}% ${L.inside.toLowerCase()}</span>
+              <span><i style="background:#8bc34a"></i>${pOut}% ${L.outside.toLowerCase()}</span>
+            </div>
+          </div>` : "";
         statsHtml = `
         <div class="kpis">
-          <div class="kpi" title="${L.tipToday}"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div>${timeSub}</div>
+          <div class="kpi" title="${L.tipToday}"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div></div>
+          ${timeKpi}
           <div class="kpi" title="${L.tipAvg}"><div class="k">${L.avgDay}</div><div class="v">${avg}</div><div class="s">${L.over30d}</div></div>
           <div class="kpi" title="${L.tipPeak}"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
           <div class="kpi" title="${L.tipTotal}"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
