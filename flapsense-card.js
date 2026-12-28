@@ -201,8 +201,10 @@
           const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
           if (dir && ts && !isNaN(ts)) recs.push({ ts, dir });
         }
+        console.info("[flapsense-card] history/period", entityId, "->", recs.length, "records");
         this._mergeEventRecords(recs);
       } catch (e) {
+        console.info("[flapsense-card] history/period failed:", e.message || e);
         this._sensorHistFetched = false;
       }
     }
@@ -227,6 +229,7 @@
 
     _mergeEventRecords(recs) {
       if (!recs.length) return;
+      console.info("[flapsense-card] +" + recs.length + " passage records, total:", (this._eventLog || []).length + recs.length);
       const known = new Set((this._eventLog || []).map((r) => `${r.ts}:${r.dir}`));
       this._eventLog = recs.filter((r) => !known.has(`${r.ts}:${r.dir}`)).concat(this._eventLog || []);
       this._eventLog.sort((a, b) => b.ts - a.ts);
@@ -237,9 +240,11 @@
 
     async _fetchEventHistory(entityId) {
       if (this._historyFetched || !this._hass || !this._hass.callWS) return;
-      this._historyFetched = true;
+      this._fetchAttempts = (this._fetchAttempts || 0) + 1;
+      if (this._fetchAttempts > 3) return;
       const end = new Date();
       const start = new Date(end.getTime() - 30 * 86400 * 1000);
+      let got = 0;
       try {
         const res = await this._hass.callWS({
           type: "logbook/get_events",
@@ -248,9 +253,14 @@
           entity_ids: [entityId],
         });
         const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
+        const before = (this._eventLog || []).length;
         this._mergeEventRecords(this._parseEventEntries(list));
-        return;
-      } catch (e) { /* fallback below */ }
+        got = (this._eventLog || []).length - before;
+        console.info("[flapsense-card] logbook/get_events", entityId, "->", got, "records");
+        if (got > 0) { this._historyFetched = true; return; }
+      } catch (e) {
+        console.info("[flapsense-card] logbook/get_events failed:", e.message || e);
+      }
       try {
         const unsub = await this._hass.connection.subscribeMessage((msg) => {
           const ev = msg && msg.event;
@@ -260,9 +270,13 @@
           start_time: start.toISOString(),
           entity_ids: [entityId],
         });
-        setTimeout(() => { try { unsub(); } catch (e) {} }, 15000);
+        setTimeout(() => {
+          try { unsub(); } catch (e) {}
+          this._historyFetched = true;
+          console.info("[flapsense-card] subscribe_events done, total records:", (this._eventLog || []).length);
+        }, 15000);
       } catch (e) {
-        this._historyFetched = false;
+        console.info("[flapsense-card] logbook/subscribe_events failed:", e.message || e);
       }
     }
 
