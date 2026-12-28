@@ -130,8 +130,48 @@
       this._hass = h;
       if (this._config && this._config.entities && this._config.entities.event) {
         this._subscribeEvent(this._config.entities.event);
+        this._fetchEventHistory(this._config.entities.event);
       }
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _fetchEventHistory(entityId) {
+      if (this._historyFetched || !this._hass || !this._hass.callWS) return;
+      this._historyFetched = true;
+      try {
+        const end = new Date();
+        const start = new Date(end.getTime() - 30 * 86400 * 1000);
+        const res = await this._hass.callWS({
+          type: "logbook/get_events",
+          start_time: start.toISOString(),
+          end_time: end.toISOString(),
+          entity_ids: [entityId],
+        });
+        const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
+        const recs = [];
+        for (const e of list) {
+          const when = e.when || e.time || e.ts;
+          if (!when) continue;
+          const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
+          const raw = String(
+            (e.event_data && (e.event_data.event || e.event_data.dir)) ||
+            (e.attributes && (e.attributes.event || e.attributes.dir)) ||
+            e.state || ""
+          ).toUpperCase();
+          const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
+          if (dir) recs.push({ ts, dir });
+        }
+        if (recs.length) {
+          const known = new Set((this._eventLog || []).map((r) => `${r.ts}:${r.dir}`));
+          this._eventLog = recs.filter((r) => !known.has(`${r.ts}:${r.dir}`)).concat(this._eventLog || []);
+          this._eventLog.sort((a, b) => b.ts - a.ts);
+          this._eventLog = this._eventLog.slice(0, 100);
+          this._lastSignature = "";
+          if (this._config && !this._config.host) this._update();
+        }
+      } catch (e) {
+        this._historyFetched = false;
+      }
     }
 
     async _subscribeEvent(entityId) {

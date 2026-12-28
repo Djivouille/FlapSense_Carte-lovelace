@@ -48,8 +48,9 @@ entities:
 
 - `last_event` (ENTRY/EXIT) drives the **presence** (inside/outside) and the last
   passage line.
-- `event` is subscribed on the HA event bus: every passage instantly appears in
-  the card's history (session history, newest first).
+- `event` feeds the **history** like a logbook: on load the card queries the HA
+  logbook (`logbook/get_events`, last 30 days) for that event entity, and also
+  subscribes to the event bus so new passages appear instantly (newest first).
 - `total` shows the passage counter.
 - If `presence` is not set, it is derived from `last_event`.
 - Angle, per-day counts, peak hour and the full persistent history are only
