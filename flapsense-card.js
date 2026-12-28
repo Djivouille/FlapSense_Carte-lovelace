@@ -33,6 +33,7 @@
       d30: "30j",
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat par jour (24h)",
+      settingsTitle: "Paramètres",
       min: "min",
       h: "h",
     },
@@ -67,6 +68,7 @@
       d30: "30d",
       statsTitle: "Statistics",
       statsSub: "Cat presence time per day (24h)",
+      settingsTitle: "Settings",
       min: "min",
       h: "h",
     },
@@ -123,6 +125,7 @@
           show_link: true,
           link_url: null,
           link_name: null,
+          settings_open: false,
           refresh_interval: 5,
           entities: {},
         },
@@ -136,6 +139,7 @@
       }
       this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
       this._statsRange = this._config.daystats_range === 30 ? 30 : 7;
+      this._settingsOpen = !!this._config.settings_open;
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
       this._eventLog = [];
@@ -578,10 +582,24 @@
           .link-btn:hover { filter: brightness(1.1); }
           .link-btn ha-icon { --mdc-icon-size: 18px; }
           .paw-mark {
-            position: absolute; top: 10px; right: 12px;
+            position: absolute; top: 10px; left: 12px;
             --mdc-icon-size: 26px; color: var(--primary-color, #03a9f4); opacity: .25;
             pointer-events: none;
           }
+          .gear-btn {
+            position: absolute; top: 8px; right: 8px;
+            background: transparent; border: none; cursor: pointer;
+            color: var(--secondary-text-color, #aaa); padding: 6px; border-radius: 50%;
+          }
+          .gear-btn:hover { color: var(--primary-color, #03a9f4); background: rgba(255,255,255,.06); }
+          .gear-btn ha-icon { --mdc-icon-size: 22px; display: block; }
+          .gear-btn.open { color: var(--primary-color, #03a9f4); }
+          .settings { margin-top: 14px; border: 1px solid var(--divider-color, rgba(255,255,255,.12)); border-radius: 14px; padding: 12px 14px; }
+          .settings-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); }
+          .settings-gauge { display: flex; justify-content: center; margin-top: 8px; }
+          .settings-gauge .gauge { width: 120px; height: 72px; }
+          .settings-gauge .gauge-val { font-size: 16px; }
+          .settings-gauge .gauge-label { font-size: 11px; }
           .hero { display: flex; align-items: center; gap: 14px; }
           .hero-icon { --mdc-icon-size: 44px; color: var(--primary-color, #03a9f4); flex-shrink: 0; }
           .hero-text { flex: 1; min-width: 0; }
@@ -629,7 +647,7 @@
           .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
         </style>
-        <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><div class="body"></div></div>`;
+        <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><button class="gear-btn" id="flapsense-gear" title="Paramètres"><ha-icon icon="mdi:cog"></ha-icon></button><div class="body"></div></div>`;
       }
       const L = this._lang;
       const body = this._root.querySelector(".body");
@@ -654,16 +672,24 @@
           <div class="hero-text">
             <div class="presence">${this._presenceLabel(presence)}</div>
             <div class="last">${heroLast}</div>
-          </div>`;
+          </div>
+        </div>`;
+
+      let settingsHtml = "";
       if (cfg.show_angle) {
-        hero += `
-          <div class="gauge-box">
-            ${this._gaugeSvg(data.angle)}
-            <div class="gauge-val">${data.angle != null ? data.angle.toFixed(1) + "°" : "—"}</div>
-            <div class="gauge-label">${L.angle}</div>
-          </div>`;
+        const open = !!this._settingsOpen;
+        settingsHtml = `
+        <div class="settings" style="${open ? "" : "display:none"}">
+          <div class="settings-title">${L.settingsTitle}</div>
+          <div class="settings-gauge">
+            <div class="gauge-box">
+              ${this._gaugeSvg(data.angle)}
+              <div class="gauge-val">${data.angle != null ? data.angle.toFixed(1) + "°" : "—"}</div>
+              <div class="gauge-label">${L.angle}</div>
+            </div>
+          </div>
+        </div>`;
       }
-      hero += `</div>`;
 
       let statsHtml = "";
       if (cfg.show_stats) {
@@ -749,7 +775,16 @@
         linkHtml = `<button class="link-btn" id="flapsense-link"><ha-icon icon="mdi:cat"></ha-icon><span>${cfg.link_name}</span></button>`;
       }
 
-      body.innerHTML = hero + statsHtml + presenceHtml + daystatsHtml + historyHtml + linkHtml;
+      body.innerHTML = hero + settingsHtml + statsHtml + presenceHtml + daystatsHtml + historyHtml + linkHtml;
+      const gear = this._root.querySelector("#flapsense-gear");
+      if (gear) {
+        gear.classList.toggle("open", !!this._settingsOpen);
+        gear.addEventListener("click", () => {
+          this._settingsOpen = !this._settingsOpen;
+          this._lastSignature = "";
+          this._update();
+        });
+      }
       const linkBtn = body.querySelector("#flapsense-link");
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));

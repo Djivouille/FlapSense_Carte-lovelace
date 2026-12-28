@@ -89,7 +89,8 @@ The card shows the 4 KPI blocks from the FlapSense **Stats** page: *Today*
 count) and *Total passages* (entries · exits). In host mode they are computed
 from the passage log; in entity mode they come from the optional entities
 above.
-| `show_angle` | `true` | Show the flap angle gauge |
+| `show_angle` | `true` | Show the flap angle gauge (inside the collapsible **Paramètres** section, opened with the ⚙ gear button) |
+| `settings_open` | `false` | Open the Paramètres section by default |
 | `show_stats` | `true` | Show the stats chips |
 | `show_history` | `true` | Show the passage history |
 | `history_length` | `8` | Number of history rows |
