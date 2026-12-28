@@ -226,7 +226,7 @@
       this._sensorHistFetched = true;
       try {
         const end = new Date();
-        const start = new Date(end.getTime() - 30 * 86400 * 1000);
+        const start = new Date(end.getTime() - 365 * 86400 * 1000);
         let list = [];
         try {
           const res = await this._hass.callWS({
@@ -335,24 +335,32 @@
       this._fetchAttempts = (this._fetchAttempts || 0) + 1;
       if (this._fetchAttempts > 3) return;
       const end = new Date();
-      const start = new Date(end.getTime() - 30 * 86400 * 1000);
+      const start = new Date(end.getTime() - 365 * 86400 * 1000);
       let got = 0;
       const logbookQueries = [
         { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId] },
+        { type: "logbook/get_events", start_time: new Date(end.getTime() - 365 * 86400 * 1000).toISOString(), end_time: end.toISOString() },
       ];
       for (const q of logbookQueries) {
         try {
           const res = await this._hass.callWS(q);
-          const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
+          let list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
+          if (!q.entity_ids) {
+            list = list.filter((e) => e.entity_id === entityId || e.event_type === entityId || String(e.name || "").toLowerCase().includes("flapsense"));
+          }
           console.info("[flapsense-card] logbook/get_events raw entries:", list.length, list.length ? JSON.stringify(list[0]).slice(0, 200) : "");
           const before = (this._eventLog || []).length;
           this._mergeEventRecords(this._parseEventEntries(list));
           got = (this._eventLog || []).length - before;
           console.info("[flapsense-card] logbook/get_events", entityId, "->", got, "records");
-          if (got > 0) { this._historyFetched = true; return; }
+          if (got > 0) { this._historyFetched = true; break; }
         } catch (e) {
           console.info("[flapsense-card] logbook/get_events failed:", e.message || e);
         }
+      }
+      if (this._eventLog && this._eventLog.length) {
+        const oldest = this._eventLog[this._eventLog.length - 1];
+        console.info("[flapsense-card] records range:", new Date(oldest.ts * 1000).toISOString(), "-> now, total", this._eventLog.length);
       }
       try {
         const unsub = await this._hass.connection.subscribeMessage((msg) => {
