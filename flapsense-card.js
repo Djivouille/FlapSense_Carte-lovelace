@@ -673,6 +673,59 @@
       return `<svg class="presence-chart" viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none">${rects}${ticks}</svg>`;
     }
 
+    _dayPctChart(records, days) {
+      const locale = this._config.lang === "en" ? "en-GB" : "fr-FR";
+      const colors = { outside: "#ff9800", inside: "#4caf50", unknown: "#9e9e9e" };
+      const now = new Date();
+      const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const { segs } = this._presenceSegments(records, days);
+      const W = 300;
+      const H = 104;
+      const chartH = H - 18;
+      const slot = W / days;
+      const bw = Math.max(4, slot * 0.68);
+      let bars = "";
+      let labels = "";
+      const labelEvery = days <= 10 ? 1 : Math.ceil(days / 8);
+      for (let i = days - 1; i >= 0; i--) {
+        const d0 = new Date(today0.getTime() - i * 86400000);
+        const d1 = i === 0 ? now.getTime() : d0.getTime() + 86400000;
+        const s0 = d0.getTime() / 1000;
+        const s1 = d1 / 1000;
+        let durIn = 0, durOut = 0, durUnk = 0;
+        for (const s of segs) {
+          const a = Math.max(s.from, s0);
+          const b = Math.min(s.to, s1);
+          if (b <= a) continue;
+          if (s.state === "inside") durIn += b - a;
+          else if (s.state === "outside") durOut += b - a;
+          else durUnk += b - a;
+        }
+        const tot = durIn + durOut + durUnk;
+        const idx = days - 1 - i;
+        const x = idx * slot + (slot - bw) / 2;
+        let y = chartH;
+        if (tot > 0) {
+          const hIn = (durIn / tot) * chartH;
+          const hOut = (durOut / tot) * chartH;
+          const hUnk = (durUnk / tot) * chartH;
+          if (hIn > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hIn).toFixed(1)}" width="${bw.toFixed(1)}" height="${hIn.toFixed(1)}" fill="${colors.inside}" rx="1"/>`; y -= hIn; }
+          if (hOut > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hOut).toFixed(1)}" width="${bw.toFixed(1)}" height="${hOut.toFixed(1)}" fill="${colors.outside}" rx="1"/>`; y -= hOut; }
+          if (hUnk > 0) { bars += `<rect x="${x.toFixed(1)}" y="${(y - hUnk).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(hUnk, 1).toFixed(1)}" fill="${colors.unknown}" rx="1"/>`; }
+        }
+        if (idx % labelEvery === 0) {
+          const lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
+          labels += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 5}" font-size="7" fill="var(--secondary-text-color,#999)" text-anchor="middle">${lbl}</text>`;
+        }
+      }
+      const axis = [0, 50, 100].map((p) => {
+        const y = chartH - (p / 100) * chartH;
+        return `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="var(--divider-color,#444)" stroke-dasharray="${p === 0 ? "" : "2 3"}"/>
+          <text x="2" y="${(y - 2).toFixed(1)}" font-size="7" fill="var(--secondary-text-color,#888)">${p}%</text>`;
+      }).join("");
+      return `<svg class="pct-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${axis}${bars}${labels}</svg>`;
+    }
+
     _dayBarsHtml(records, days, longLabels) {
       const locale = this._config.lang === "en" ? "en-GB" : "fr-FR";
       const now = new Date();
@@ -830,6 +883,7 @@
           .daybar-axis { height: 14px; background: transparent; display: flex; justify-content: space-between; font-size: 9px; color: var(--secondary-text-color, #888); padding: 0 2px; }
           .daybar-pct { width: 104px; flex-shrink: 0; font-size: 10px; color: var(--secondary-text-color, #aaa); display: flex; gap: 7px; align-items: center; }
           .daybar-pct i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 3px; }
+          .pct-chart { width: 100%; height: 130px; display: block; margin-top: 8px; }
           .presence { margin-top: 16px; }
           .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
           .presence-title { font-size: 13px; font-weight: 700; }
@@ -976,7 +1030,12 @@
               <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
             </span>
           </div>
-          ${recs2.length ? this._dayBarsHtml(recs2, srange) : `<div class="presence-empty">${L.noPassage}</div>`}
+          ${recs2.length ? this._dayPctChart(recs2, srange) + `
+          <div class="legend">
+            <span><span class="sw" style="background:#4caf50"></span>${L.inside}</span>
+            <span><span class="sw" style="background:#ff9800"></span>${L.outside}</span>
+            <span><span class="sw" style="background:#9e9e9e"></span>${L.unknown}</span>
+          </div>` : `<div class="presence-empty">${L.noPassage}</div>`}
         </div>`;
       }
 
