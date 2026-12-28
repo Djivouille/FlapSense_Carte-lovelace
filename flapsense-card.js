@@ -111,9 +111,9 @@
         throw new Error("Invalid configuration");
       }
       const e = config.entities || {};
-      if (!config.host && !e.presence && !e.last_event && !e.angle) {
+      if (!config.host && !e.presence && !e.last_event && !e.angle && !e.event) {
         throw new Error(
-          "FlapSense Card: set 'host' or at least one entity (entities.presence / entities.last_event / entities.angle)"
+          "FlapSense Card: set 'host' or at least one entity (entities.presence / entities.last_event / entities.angle / entities.event)"
         );
       }
       this._config = Object.assign(
@@ -172,12 +172,23 @@
       try {
         const end = new Date();
         const start = new Date(end.getTime() - 30 * 86400 * 1000);
-        const res = await this._hass.callWS({
-          type: "history/period",
-          start_time: start.toISOString(),
-          end_time: end.toISOString(),
-          entity_id: entityId,
-        });
+        let res;
+        try {
+          res = await this._hass.callWS({
+            type: "history/period",
+            start_time: start.toISOString(),
+            end_time: end.toISOString(),
+            entity_id: entityId,
+            entity_ids: [entityId],
+          });
+        } catch (e1) {
+          res = await this._hass.callWS({
+            type: "history/period",
+            start_time: start.toISOString(),
+            end_time: end.toISOString(),
+            entity_ids: [entityId],
+          });
+        }
         let list = [];
         if (Array.isArray(res)) list = Array.isArray(res[0]) ? res[0] : res;
         else if (res && typeof res === "object") list = res[entityId] || Object.values(res)[0] || [];
