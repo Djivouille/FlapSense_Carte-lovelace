@@ -936,7 +936,7 @@
           .presence-empty { font-size: 12px; color: var(--secondary-text-color, #999); text-align: center; padding: 18px 0; }
           .history { margin-top: 14px; }
           .history-title { font-size: 13px; font-weight: 700; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
-          .history-title .history-more { cursor: pointer; font-size: 14px; letter-spacing: 2px; padding: 0 4px; }
+          .history-title .history-more { cursor: pointer; color: var(--secondary-text-color, #aaa); display: inline-flex; }
           .history-title .history-more:hover { color: var(--primary-color, #4fc3f7); }
           .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
           .history-more { cursor: pointer; justify-content: center; color: var(--secondary-text-color, #aaa); font-weight: 700; letter-spacing: 2px; }
@@ -1105,7 +1105,7 @@
         const collapsed = cfg.history_collapsed != null ? cfg.history_collapsed : 3;
         const expanded = !!this._historyExpanded;
         const rows = expanded ? allRows : allRows.slice(0, collapsed);
-        const moreLink = allRows.length > collapsed ? `<span class="history-more">${expanded ? "−" : "…"}</span>` : "";
+        const moreLink = allRows.length > collapsed ? `<ha-icon class="history-more" icon="${expanded ? "mdi:chevron-up" : "mdi:chevron-down"}" style="--mdc-icon-size:18px"></ha-icon>` : "";
         historyHtml = `<div class="history" title="${L.tipHistory}"><div class="history-title">${L.history}${moreLink}</div>`;
         if (allRows.length) {
           historyHtml += `<div class="history-list">` + rows.map((r) => `
