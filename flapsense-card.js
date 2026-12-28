@@ -746,6 +746,14 @@
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
         </style>
         <div class="card"><ha-icon class="paw-mark" icon="mdi:paw"></ha-icon><button class="gear-btn" id="flapsense-gear" title="Paramètres"><ha-icon icon="mdi:cog"></ha-icon></button><div class="body"></div></div>`;
+        if (!this._gearBound) {
+          this._gearBound = true;
+          this._root.querySelector("#flapsense-gear").addEventListener("click", () => {
+            this._settingsOpen = !this._settingsOpen;
+            this._lastSignature = "";
+            this._update();
+          });
+        }
       }
       const L = this._lang;
       const body = this._root.querySelector(".body");
@@ -881,14 +889,7 @@
 
       body.innerHTML = hero + settingsHtml + statsHtml + presenceHtml + daystatsHtml + historyHtml + linkHtml;
       const gear = this._root.querySelector("#flapsense-gear");
-      if (gear) {
-        gear.classList.toggle("open", !!this._settingsOpen);
-        gear.addEventListener("click", () => {
-          this._settingsOpen = !this._settingsOpen;
-          this._lastSignature = "";
-          this._update();
-        });
-      }
+      if (gear) gear.classList.toggle("open", !!this._settingsOpen);
       const linkBtn = body.querySelector("#flapsense-link");
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
