@@ -140,6 +140,7 @@
           password: null,
           show_history: true,
           history_length: 8,
+          history_collapsed: 3,
           show_angle: true,
           show_stats: true,
           show_presence: true,
@@ -824,6 +825,8 @@
           .history { margin-top: 14px; }
           .history-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; }
           .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
+          .history-more { cursor: pointer; justify-content: center; color: var(--secondary-text-color, #aaa); font-weight: 700; letter-spacing: 2px; }
+          .history-more:hover { background: rgba(255,255,255,.05); }
           .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--divider-color, rgba(255,255,255,.08)); }
           .row:last-child { border-bottom: none; }
           .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
@@ -959,15 +962,22 @@
 
       let historyHtml = "";
       if (cfg.show_history) {
-        const rows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
+        const allRows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
+        const collapsed = cfg.history_collapsed != null ? cfg.history_collapsed : 3;
+        const expanded = !!this._historyExpanded;
+        const rows = expanded ? allRows : allRows.slice(0, collapsed);
         historyHtml = `<div class="history" title="${L.tipHistory}"><div class="history-title">${L.history}</div>`;
-        if (rows.length) {
+        if (allRows.length) {
           historyHtml += `<div class="history-list">` + rows.map((r) => `
             <div class="row">
               <span class="dot ${r.dir}"></span>
               <span class="phrase">${this._passagePhrase(r.dir)}</span>
               <span class="time">${this._fmtTime(r.ts)}</span>
-            </div>`).join("") + `</div>`;
+            </div>`).join("");
+          if (!expanded && allRows.length > collapsed) {
+            historyHtml += `<div class="row history-more" data-more="1"><span class="phrase" style="text-align:center">…</span></div>`;
+          }
+          historyHtml += `</div>`;
         } else {
           historyHtml += `<div class="empty">${L.noData}</div>`;
         }
@@ -986,6 +996,13 @@
       if (linkBtn) {
         linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
       }
+      body.querySelectorAll(".history-more").forEach((b) => {
+        b.addEventListener("click", () => {
+          this._historyExpanded = true;
+          this._lastSignature = "";
+          this._update();
+        });
+      });
       body.querySelectorAll(".range-btn").forEach((b) => {
         b.addEventListener("click", () => {
           if (b.dataset.kind === "stats") this._statsRange = Number(b.dataset.range);

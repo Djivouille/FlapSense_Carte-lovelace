@@ -93,7 +93,8 @@ above.
 | `settings_open` | `false` | Open the Paramètres section by default |
 | `show_stats` | `true` | Show the stats chips |
 | `show_history` | `true` | Show the passage history |
-| `history_length` | `8` | Number of history rows |
+| `history_length` | `8` | Max number of history rows |
+| `history_collapsed` | `3` | Rows shown by default; a « … » row expands the rest |
 | `show_presence` | `true` | Show the « Dedans ou dehors » chart (presence derived from passages, per day, 7j/30j toggle; flags two same-direction passages in a row as an unknown period) |
 | `presence_range` | `7` | Default chart range: `7` or `30` days |
 | `show_link` | `true` | Show a button opening the FlapSense web UI |
