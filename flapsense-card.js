@@ -631,8 +631,7 @@
       return `<svg class="presence-chart" viewBox="0 0 ${W} ${H + 16}" preserveAspectRatio="none">${rects}${ticks}</svg>`;
     }
 
-    _dayBarsHtml(records, days) {
-      const L = this._lang;
+    _dayBarsHtml(records, days, longLabels) {
       const locale = this._config.lang === "en" ? "en-GB" : "fr-FR";
       const now = new Date();
       const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -653,8 +652,14 @@
           bars += `<span style="width:${w.toFixed(2)}%;background:${colors[s.state] || colors.unknown}"></span>`;
         }
         if (!bars) bars = `<span style="width:100%;background:${colors.unknown}"></span>`;
-        const lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
-        rows += `<div class="daybar-row"><span class="daybar-label">${lbl}</span><div class="daybar">${bars}</div></div>`;
+        let lbl;
+        if (longLabels) {
+          lbl = d0.toLocaleDateString(locale, { weekday: "long", day: "numeric" });
+          lbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+        } else {
+          lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
+        }
+        rows += `<div class="daybar-row"><span class="daybar-label${longLabels ? " long" : ""}">${lbl}</span><div class="daybar">${bars}</div></div>`;
       }
       return rows;
     }
@@ -758,6 +763,7 @@
           .daystats { margin-top: 16px; }
           .daybar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
           .daybar-label { width: 58px; flex-shrink: 0; font-size: 11px; color: var(--secondary-text-color, #aaa); text-align: right; }
+          .daybar-label.long { width: 92px; font-size: 12px; }
           .daybar { flex: 1; height: 14px; border-radius: 5px; background: rgba(255,255,255,.05); overflow: hidden; display: flex; }
           .daybar span { display: block; height: 100%; }
           .presence { margin-top: 16px; }
@@ -881,7 +887,7 @@
               <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
             </span>
           </div>
-          ${recs.length ? this._presenceSvg(recs, range) : `<div class="presence-empty">${L.noPassage}</div>`}
+          ${recs.length ? this._dayBarsHtml(recs, range, true) : `<div class="presence-empty">${L.noPassage}</div>`}
           ${legend}
           ${sameDir ? `<div class="presence-note">${L.sameDirNote}</div>` : ""}
         </div>`;
