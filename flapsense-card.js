@@ -35,6 +35,14 @@
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat par jour (24h)",
       settingsTitle: "Paramètres",
+      tipToday: "Passages de la chatière aujourd'hui (entrées · sorties)",
+      tipAvg: "Moyenne de passages par jour sur les 30 derniers jours",
+      tipPeak: "Tranche horaire avec le plus de passages",
+      tipTotal: "Nombre total de passages enregistrés (entrées · sorties)",
+      tipPresence: "Présence du chat déduite des passages — une barre par jour (24h) : orange = dehors, vert = dedans, gris = inconnu",
+      tipStats: "Temps de présence du chat par jour (24h)",
+      tipHistory: "Derniers passages enregistrés, du plus récent au plus ancien",
+      tipAngle: "Inclinaison actuelle de la trappe mesurée par le capteur (MPU6050)",
       angleHist: "Historique des inclinaisons (session)",
       minLbl: "min",
       maxLbl: "max",
@@ -74,6 +82,14 @@
       statsTitle: "Statistics",
       statsSub: "Cat presence time per day (24h)",
       settingsTitle: "Settings",
+      tipToday: "Flap passages today (entries · exits)",
+      tipAvg: "Average passages per day over the last 30 days",
+      tipPeak: "Hour slot with the most passages",
+      tipTotal: "Total recorded passages (entries · exits)",
+      tipPresence: "Cat presence derived from passages — one bar per day (24h): orange = outside, green = inside, grey = unknown",
+      tipStats: "Cat presence time per day (24h)",
+      tipHistory: "Latest recorded passages, newest first",
+      tipAngle: "Current flap inclination measured by the sensor (MPU6050)",
       angleHist: "Tilt history (session)",
       minLbl: "min",
       maxLbl: "max",
@@ -833,7 +849,7 @@
         const open = !!this._settingsOpen;
         settingsHtml = `
         <div class="settings" style="${open ? "" : "display:none"}">
-          <div class="settings-title">${L.settingsTitle}</div>
+          <div class="settings-title" title="${L.tipAngle}">${L.settingsTitle}</div>
           <div class="settings-gauge">
             <div class="gauge-box">
               ${this._gaugeSvg(data.angle)}
@@ -862,10 +878,10 @@
         const todayExitWord = this._config.lang === "en" ? (todayOut === 1 ? "exit" : "exits") : (todayOut === 1 ? "sortie" : "sorties");
         statsHtml = `
         <div class="kpis">
-          <div class="kpi"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div></div>
-          <div class="kpi"><div class="k">${L.avgDay}</div><div class="v">${avg}</div><div class="s">${L.over30d}</div></div>
-          <div class="kpi"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
-          <div class="kpi"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
+          <div class="kpi" title="${L.tipToday}"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div></div>
+          <div class="kpi" title="${L.tipAvg}"><div class="k">${L.avgDay}</div><div class="v">${avg}</div><div class="s">${L.over30d}</div></div>
+          <div class="kpi" title="${L.tipPeak}"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
+          <div class="kpi" title="${L.tipTotal}"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
         </div>`;
       }
 
@@ -883,7 +899,7 @@
         presenceHtml = `
         <div class="presence">
           <div class="presence-head">
-            <span><span class="presence-title">${L.presenceTitle}</span><span class="presence-sub">${L.presenceSub}</span></span>
+            <span title="${L.tipPresence}"><span class="presence-title">${L.presenceTitle}</span><span class="presence-sub">${L.presenceSub}</span></span>
             <span class="range-toggle">
               <button class="range-btn ${range === 7 ? "active" : ""}" data-range="7">${L.d7}</button>
               <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
@@ -902,7 +918,7 @@
         daystatsHtml = `
         <div class="daystats">
           <div class="presence-head">
-            <span><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
+            <span title="${L.tipStats}"><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
             <span class="range-toggle">
               <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
               <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
@@ -915,7 +931,7 @@
       let historyHtml = "";
       if (cfg.show_history) {
         const rows = (data.records || []).slice(-(cfg.history_length || 8)).reverse();
-        historyHtml = `<div class="history"><div class="history-title">${L.history}</div>`;
+        historyHtml = `<div class="history" title="${L.tipHistory}"><div class="history-title">${L.history}</div>`;
         if (rows.length) {
           historyHtml += `<div class="history-list">` + rows.map((r) => `
             <div class="row">
