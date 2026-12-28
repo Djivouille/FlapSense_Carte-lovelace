@@ -573,9 +573,9 @@
     }
 
     _presenceColor(p) {
-      if (p === "inside") return "var(--success-color, #4caf50)";
-      if (p === "outside") return "var(--primary-color, #03a9f4)";
-      return "var(--secondary-text-color, #9e9e9e)";
+      if (p === "inside") return "var(--success-color, #4fc3f7)";
+      if (p === "outside") return "var(--primary-color, #8bc34a)";
+      return "var(--secondary-text-color, #d0d0d0)";
     }
 
     _computeStats(records) {
@@ -646,8 +646,8 @@
       const level = { outside: 4, inside: 28, unknown: 52 };
       const band = 20;
       const colors = {
-        outside: "var(--primary-color, #03a9f4)",
-        inside: "var(--success-color, #4caf50)",
+        outside: "var(--primary-color, #8bc34a)",
+        inside: "var(--success-color, #4fc3f7)",
         unknown: "var(--secondary-text-color, #888)",
       };
       let rects = "";
@@ -675,7 +675,7 @@
 
     _dayPctChart(records, days) {
       const locale = this._config.lang === "en" ? "en-GB" : "fr-FR";
-      const colors = { outside: "#ff9800", inside: "#4caf50", unknown: "#9e9e9e" };
+      const colors = { outside: "#8bc34a", inside: "#4fc3f7", unknown: "#d0d0d0" };
       const now = new Date();
       const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const { segs } = this._presenceSegments(records, days);
@@ -731,7 +731,7 @@
       const now = new Date();
       const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const { segs } = this._presenceSegments(records, days);
-      const colors = { outside: "#ff9800", inside: "#4caf50", unknown: "#9e9e9e" };
+      const colors = { outside: "#8bc34a", inside: "#4fc3f7", unknown: "#d0d0d0" };
       let rows = "";
       for (let i = 0; i < days; i++) {
         const d0 = new Date(today0.getTime() - i * 86400000);
@@ -844,7 +844,7 @@
           }
           .gear-btn:hover { color: var(--primary-color, #03a9f4); background: rgba(255,255,255,.06); }
           .gear-btn ha-icon { --mdc-icon-size: 22px; display: block; }
-          .gear-btn.open { color: var(--primary-color, #03a9f4); }
+          .gear-btn.open { color: var(--primary-color, #4fc3f7); }
           .settings { margin-top: 14px; border: 1px solid var(--divider-color, rgba(255,255,255,.12)); border-radius: 14px; padding: 12px 14px; }
           .settings-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); }
           .settings-gauge { display: flex; justify-content: center; margin-top: 8px; }
@@ -904,8 +904,8 @@
           .row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--divider-color, rgba(255,255,255,.08)); }
           .row:last-child { border-bottom: none; }
           .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-          .dot.in { background: var(--success-color, #4caf50); }
-          .dot.out { background: var(--primary-color, #03a9f4); }
+          .dot.in { background: var(--success-color, #4fc3f7); }
+          .dot.out { background: var(--primary-color, #4fc3f7); }
           .phrase { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .time { color: var(--secondary-text-color, #999); font-size: 12px; white-space: nowrap; }
           .empty, .offline { color: var(--secondary-text-color, #999); font-size: 13px; text-align: center; padding: 12px 0 4px; }
@@ -998,9 +998,9 @@
         const { sameDir } = this._presenceSegments(recs, range);
         const legend = `
           <div class="legend">
-            <span><span class="sw" style="background:#ff9800"></span>${L.outside}</span>
-            <span><span class="sw" style="background:#4caf50"></span>${L.inside}</span>
-            <span><span class="sw" style="background:#9e9e9e"></span>${L.unknown}</span>
+            <span><span class="sw" style="background:#8bc34a"></span>${L.outside}</span>
+            <span><span class="sw" style="background:#4fc3f7"></span>${L.inside}</span>
+            <span><span class="sw" style="background:#d0d0d0"></span>${L.unknown}</span>
           </div>`;
         presenceHtml = `
         <div class="presence">
@@ -1032,9 +1032,9 @@
           </div>
           ${recs2.length ? this._dayPctChart(recs2, srange) + `
           <div class="legend">
-            <span><span class="sw" style="background:#4caf50"></span>${L.inside}</span>
-            <span><span class="sw" style="background:#ff9800"></span>${L.outside}</span>
-            <span><span class="sw" style="background:#9e9e9e"></span>${L.unknown}</span>
+            <span><span class="sw" style="background:#4fc3f7"></span>${L.inside}</span>
+            <span><span class="sw" style="background:#8bc34a"></span>${L.outside}</span>
+            <span><span class="sw" style="background:#d0d0d0"></span>${L.unknown}</span>
           </div>` : `<div class="presence-empty">${L.noPassage}</div>`}
         </div>`;
       }
