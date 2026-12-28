@@ -932,7 +932,7 @@
           .presence-note { font-size: 11px; color: var(--warning-color, #ffb300); margin-top: 6px; }
           .presence-empty { font-size: 12px; color: var(--secondary-text-color, #999); text-align: center; padding: 18px 0; }
           .history { margin-top: 14px; }
-          .history-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+          .history-title { font-size: 13px; font-weight: 700; color: var(--secondary-text-color, #aaa); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
           .history-title .history-more { cursor: pointer; font-size: 14px; letter-spacing: 2px; padding: 0 4px; }
           .history-title .history-more:hover { color: var(--primary-color, #4fc3f7); }
           .history-list { background: rgba(255,255,255,.04); border-radius: 12px; overflow: hidden; }
