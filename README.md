@@ -112,6 +112,41 @@ entités Home Assistant (MQTT auto-découverte FlapSense, recommandé) ou
 interrogation directe de l'ESP32 via `host: http://flapsense.local`.
 Voir la section *Options* ci-dessus pour la configuration YAML complète.
 
+## Capteur d'angle recommandé (historique long des inclinaisons)
+
+L'historique d'inclinaisons affiché dans la rubrique ⚙ Paramètres est limité à la
+session du navigateur. Pour une **traçabilité longue durée**, crée un capteur HA
+dédié : l'enregistreur (recorder) gardera alors tout l'historique, exploitable
+via la carte *History graph* ou les automatisations.
+
+Si FlapSense publie l'angle en MQTT, préfère un capteur MQTT ; sinon capteur
+REST (le tableau de bord doit être accessible sans mot de passe, ou via un
+jeton) :
+
+```yaml
+rest:
+  - resource: "http://flapsense.local/api/status"   # ou http://<IP_ESP32>/api/status
+    scan_interval: 5
+    sensor:
+      - name: "FlapSense angle"
+        unique_id: flapsense_angle
+        value_template: "{{ value_json.angle }}"
+        unit_of_measurement: "°"
+        device_class: angle
+        state_class: measurement
+```
+
+Puis dans la carte :
+
+```yaml
+entities:
+  angle: sensor.flapsense_angle
+```
+
+La jauge et l'historique de session de la rubrique Paramètres utiliseront ce
+capteur, et son historique long sera disponible dans HA (History graph,
+statistiques, logbook).
+
 ## Branding / marketplace icon
 
 The repository ships a paw-print logo: [`icon.svg`](icon.svg) and
