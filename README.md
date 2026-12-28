@@ -1,6 +1,6 @@
 # FlapSense Card
 
-Lovelace card for [FlapSense](https://github.com/Djivouille) — an ESP32 cat-flap
+Lovelace card for [**FlapSense**](https://flapsense.com) — an ESP32 cat-flap
 tracker. The card reproduces the FlapSense web dashboard inside Home Assistant:
 
 - Cat presence (**inside / outside / unknown**) with the last passage
