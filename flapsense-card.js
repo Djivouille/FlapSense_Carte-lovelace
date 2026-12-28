@@ -957,7 +957,7 @@
               <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
             </span>
           </div>
-          ${recs.length ? this._dayBarsHtml(recs, range, true) : `<div class="presence-empty">${L.noPassage}</div>`}
+          ${recs.length ? this._dayBarsHtml(recs, range, false) : `<div class="presence-empty">${L.noPassage}</div>`}
           ${legend}
           ${sameDir ? `<div class="presence-note">${L.sameDirNote}</div>` : ""}
         </div>`;
