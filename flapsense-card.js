@@ -701,7 +701,7 @@
           .hero { display: flex; align-items: center; gap: 14px; }
           .hero-icon { --mdc-icon-size: 44px; color: var(--primary-color, #03a9f4); flex-shrink: 0; }
           .hero-text { flex: 1; min-width: 0; }
-          .presence { font-size: 22px; font-weight: 700; }
+          .presence-label { font-size: 22px; font-weight: 700; }
           .last { font-size: 13px; color: var(--secondary-text-color, #aaa); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .gauge-box { text-align: center; flex-shrink: 0; }
           .gauge { width: 86px; height: 52px; display: block; }
@@ -768,7 +768,7 @@
         <div class="hero">
           <ha-icon class="hero-icon" icon="${this._presenceIcon(presence)}" style="color:${this._presenceColor(presence)}"></ha-icon>
           <div class="hero-text">
-            <div class="presence">${this._presenceLabel(presence)}</div>
+            <div class="presence-label">${this._presenceLabel(presence)}</div>
             <div class="last">${heroLast}</div>
           </div>
         </div>`;
