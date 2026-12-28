@@ -636,9 +636,9 @@
       const now = new Date();
       const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const { segs } = this._presenceSegments(records, days);
-      const colors = { outside: "var(--primary-color, #03a9f4)", inside: "var(--success-color, #4caf50)", unknown: "var(--secondary-text-color, #777)" };
+      const colors = { outside: "#ff9800", inside: "#4caf50", unknown: "#9e9e9e" };
       let rows = "";
-      for (let i = days - 1; i >= 0; i--) {
+      for (let i = 0; i < days; i++) {
         const d0 = new Date(today0.getTime() - i * 86400000);
         const d1 = i === 0 ? now.getTime() : d0.getTime() + 86400000;
         const s0 = d0.getTime() / 1000;
@@ -874,9 +874,9 @@
         const { sameDir } = this._presenceSegments(recs, range);
         const legend = `
           <div class="legend">
-            <span><span class="sw" style="background:var(--primary-color,#03a9f4)"></span>${L.outside}</span>
-            <span><span class="sw" style="background:var(--success-color,#4caf50)"></span>${L.inside}</span>
-            <span><span class="sw" style="background:var(--secondary-text-color,#888)"></span>${L.unknown}</span>
+            <span><span class="sw" style="background:#ff9800"></span>${L.outside}</span>
+            <span><span class="sw" style="background:#4caf50"></span>${L.inside}</span>
+            <span><span class="sw" style="background:#9e9e9e"></span>${L.unknown}</span>
           </div>`;
         presenceHtml = `
         <div class="presence">
