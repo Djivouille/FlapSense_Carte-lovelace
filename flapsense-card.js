@@ -172,26 +172,31 @@
       try {
         const end = new Date();
         const start = new Date(end.getTime() - 30 * 86400 * 1000);
-        let res;
-        try {
-          res = await this._hass.callWS({
-            type: "history/period",
-            start_time: start.toISOString(),
-            end_time: end.toISOString(),
-            entity_id: entityId,
-            entity_ids: [entityId],
-          });
-        } catch (e1) {
-          res = await this._hass.callWS({
-            type: "history/period",
-            start_time: start.toISOString(),
-            end_time: end.toISOString(),
-            entity_ids: [entityId],
-          });
-        }
         let list = [];
-        if (Array.isArray(res)) list = Array.isArray(res[0]) ? res[0] : res;
-        else if (res && typeof res === "object") list = res[entityId] || Object.values(res)[0] || [];
+        try {
+          const res = await this._hass.callWS({
+            type: "history/period",
+            start_time: start.toISOString(),
+            end_time: end.toISOString(),
+            entity_ids: [entityId],
+          });
+          if (Array.isArray(res)) list = Array.isArray(res[0]) ? res[0] : res;
+          else if (res && typeof res === "object") list = res[entityId] || Object.values(res)[0] || [];
+        } catch (e1) {
+          try {
+            const rest = await this._hass.callApi(
+              "GET",
+              "history/period?filter_entity_id=" + encodeURIComponent(entityId) +
+              "&start_time=" + encodeURIComponent(start.toISOString()) +
+              "&end_time=" + encodeURIComponent(end.toISOString())
+            );
+            if (Array.isArray(rest)) list = Array.isArray(rest[0]) ? rest[0] : rest;
+            else if (rest && typeof rest === "object") list = rest[entityId] || Object.values(rest)[0] || [];
+            console.info("[flapsense-card] history via REST api, entries:", list.length);
+          } catch (e2) {
+            console.info("[flapsense-card] history/period failed:", (e1.message || e1), "| REST:", (e2.message || e2));
+          }
+        }
         const recs = [];
         for (const s of list) {
           const when = s.last_changed || s.last_updated || s.when;
@@ -216,11 +221,19 @@
         if (!when) continue;
         const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
         if (!ts || isNaN(ts)) continue;
-        const raw = String(
+        let raw = String(
           (e.event_data && (e.event_data.event || e.event_data.dir)) ||
+          (e.data && (e.data.event || e.data.dir)) ||
           (e.attributes && (e.attributes.event || e.attributes.dir)) ||
+          e.event_type ||
           e.state || ""
         ).toUpperCase();
+        if (raw.startsWith("{")) {
+          try {
+            const j = JSON.parse(raw);
+            raw = String((j.event || j.dir || "")).toUpperCase();
+          } catch (err) {}
+        }
         const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
         if (dir) recs.push({ ts, dir });
       }
@@ -245,21 +258,23 @@
       const end = new Date();
       const start = new Date(end.getTime() - 30 * 86400 * 1000);
       let got = 0;
-      try {
-        const res = await this._hass.callWS({
-          type: "logbook/get_events",
-          start_time: start.toISOString(),
-          end_time: end.toISOString(),
-          entity_ids: [entityId],
-        });
-        const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
-        const before = (this._eventLog || []).length;
-        this._mergeEventRecords(this._parseEventEntries(list));
-        got = (this._eventLog || []).length - before;
-        console.info("[flapsense-card] logbook/get_events", entityId, "->", got, "records");
-        if (got > 0) { this._historyFetched = true; return; }
-      } catch (e) {
-        console.info("[flapsense-card] logbook/get_events failed:", e.message || e);
+      const logbookQueries = [
+        { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), entity_ids: [entityId], event_types: [entityId] },
+        { type: "logbook/get_events", start_time: start.toISOString(), end_time: end.toISOString(), event_types: [entityId] },
+      ];
+      for (const q of logbookQueries) {
+        try {
+          const res = await this._hass.callWS(q);
+          const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
+          console.info("[flapsense-card] logbook/get_events raw entries:", list.length, list.length ? JSON.stringify(list[0]).slice(0, 200) : "");
+          const before = (this._eventLog || []).length;
+          this._mergeEventRecords(this._parseEventEntries(list));
+          got = (this._eventLog || []).length - before;
+          console.info("[flapsense-card] logbook/get_events", entityId, "->", got, "records");
+          if (got > 0) { this._historyFetched = true; return; }
+        } catch (e) {
+          console.info("[flapsense-card] logbook/get_events failed:", e.message || e);
+        }
       }
       try {
         const unsub = await this._hass.connection.subscribeMessage((msg) => {
