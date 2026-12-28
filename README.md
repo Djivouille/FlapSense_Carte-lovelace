@@ -95,7 +95,7 @@ above.
 | `show_history` | `true` | Show the passage history |
 | `history_length` | `8` | Max number of history rows |
 | `history_collapsed` | `3` | Rows shown by default; a « … » row expands the rest |
-| `show_presence` | `true` | Show the « Dedans ou dehors » chart (presence derived from passages, per day, 7j/30j toggle; flags two same-direction passages in a row as an unknown period) |
+| `show_presence` | `true` | Show the « Dedans / dehors » chart (presence derived from passages, per day, 7j/30j toggle; flags two same-direction passages in a row as an unknown period) |
 | `presence_range` | `7` | Default chart range: `7` or `30` days |
 | `show_link` | `true` | Show a button opening the FlapSense web UI |
 | `link_url` | `host` or `http://flapsense.local/` | URL opened by the button |
@@ -155,7 +155,7 @@ statistiques, logbook).
 - [x] Jauge d'angle de la trappe (rubrique ⚙ Paramètres, repliable)
 - [x] Historique d'inclinaisons en session (sparkline + min/max) + capteur HA recommandé pour l'historique long
 - [x] 4 blocs KPI façon page Stats (aujourd'hui, moyenne/jour 30j, heure de pointe, total)
-- [x] Graphique « Dedans ou dehors » (7j/30j)
+- [x] Graphique « Dedans / dehors » (7j/30j)
 - [x] Rubrique Statistiques : 1 barre 24h/jour colorée présence/absence (7j/30j)
 - [x] Historique des passages via logbook HA (`event.flapsense_passage`) + événements live
 - [x] Bouton-lien vers le site local FlapSense
