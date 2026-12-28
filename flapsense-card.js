@@ -33,7 +33,8 @@
       d7: "7j",
       d30: "30j",
       statsTitle: "Statistiques",
-      statsSub: "Temps de présence du chat par jour (24h)",
+      statsSub: "Temps de présence du chat sur 24h",
+      chartTitle: "Temps de présence du chat sur 24h",
       settingsTitle: "Paramètres",
       tipToday: "Passages de la chatière aujourd'hui (entrées · sorties)",
       kpiTime: "Temps aujourd’hui",
@@ -82,7 +83,8 @@
       d7: "7d",
       d30: "30d",
       statsTitle: "Statistics",
-      statsSub: "Cat presence time per day (24h)",
+      statsSub: "Cat presence time over 24h",
+      chartTitle: "Cat presence time over 24h",
       settingsTitle: "Settings",
       tipToday: "Flap passages today (entries · exits)",
       kpiTime: "Time today",
@@ -919,6 +921,7 @@
           .daybar-pct { width: 104px; flex-shrink: 0; font-size: 10px; color: var(--secondary-text-color, #aaa); display: flex; gap: 7px; align-items: center; }
           .daybar-pct i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 3px; }
           .pct-chart { width: 100%; height: 130px; display: block; margin-top: 8px; }
+          .chart-title { font-size: 12px; font-weight: 700; color: var(--primary-text-color, #fff); margin-top: 10px; }
           .presence { margin-top: 16px; }
           .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
           .presence-title { font-size: 13px; font-weight: 700; }
@@ -1075,7 +1078,7 @@
         daystatsHtml = `
         <div class="daystats">
           <div class="presence-head stats-toggle" data-toggle="stats" title="${L.tipStats}" style="cursor:pointer">
-            <span><span class="presence-title">${L.statsTitle}</span><span class="presence-sub">${L.statsSub}</span></span>
+            <span><span class="presence-title">${L.statsTitle}</span></span>
             <span style="display:inline-flex;align-items:center;gap:8px">
               <span class="range-toggle" style="${statsOpen ? "" : "display:none"}">
                 <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
@@ -1085,6 +1088,7 @@
             </span>
           </div>
           <div class="stats-body" style="${statsOpen ? "" : "display:none"}">
+          <div class="chart-title">${L.chartTitle}</div>
           ${recs2.length ? this._dayPctChart(recs2, srange) + `
           <div class="legend">
             <span><span class="sw" style="background:#4fc3f7"></span>${L.inside}</span>
