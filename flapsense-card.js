@@ -654,14 +654,14 @@
         if (!bars) bars = `<span style="width:100%;background:${colors.unknown}"></span>`;
         let lbl;
         if (longLabels) {
-          lbl = d0.toLocaleDateString(locale, { weekday: "long", day: "numeric" });
-          lbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+          lbl = d0.toLocaleDateString(locale, { weekday: "long", day: "numeric" }).toLowerCase();
         } else {
           lbl = d0.toLocaleDateString(locale, { weekday: "short", day: "numeric" }).replace(".", "");
         }
-        rows += `<div class="daybar-row"><span class="daybar-label${longLabels ? " long" : ""}">${lbl}</span><div class="daybar">${bars}</div></div>`;
+        rows += `<div class="daybar-row"><span class="daybar-label${longLabels ? " long" : ""}">${lbl}</span><div class="daybar">${bars}<span class="tick" style="left:25%"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span></div></div>`;
       }
-      return rows;
+      const axis = `<div class="daybar-row"><span class="daybar-label"></span><div class="daybar daybar-axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></div>`;
+      return axis + rows;
     }
 
     _sparklineSvg(samples) {
@@ -763,9 +763,11 @@
           .daystats { margin-top: 16px; }
           .daybar-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
           .daybar-label { width: 58px; flex-shrink: 0; font-size: 11px; color: var(--secondary-text-color, #aaa); text-align: right; }
-          .daybar-label.long { width: 92px; font-size: 12px; }
-          .daybar { flex: 1; height: 14px; border-radius: 5px; background: rgba(255,255,255,.05); overflow: hidden; display: flex; }
+          .daybar-label.long { width: 74px; font-size: 11px; }
+          .daybar { flex: 1; height: 14px; border-radius: 5px; background: rgba(255,255,255,.05); overflow: hidden; display: flex; position: relative; }
           .daybar span { display: block; height: 100%; }
+          .daybar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.28); }
+          .daybar-axis { height: 14px; background: transparent; display: flex; justify-content: space-between; font-size: 9px; color: var(--secondary-text-color, #888); padding: 0 2px; }
           .presence { margin-top: 16px; }
           .presence-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
           .presence-title { font-size: 13px; font-weight: 700; }
