@@ -1105,7 +1105,7 @@
         const collapsed = cfg.history_collapsed != null ? cfg.history_collapsed : 3;
         const expanded = !!this._historyExpanded;
         const rows = expanded ? allRows : allRows.slice(0, collapsed);
-        const moreLink = (!expanded && allRows.length > collapsed) ? `<span class="history-more" title="…">…</span>` : "";
+        const moreLink = allRows.length > collapsed ? `<span class="history-more">${expanded ? "−" : "…"}</span>` : "";
         historyHtml = `<div class="history" title="${L.tipHistory}"><div class="history-title">${L.history}${moreLink}</div>`;
         if (allRows.length) {
           historyHtml += `<div class="history-list">` + rows.map((r) => `
@@ -1144,7 +1144,7 @@
       });
       body.querySelectorAll(".history-more").forEach((b) => {
         b.addEventListener("click", () => {
-          this._historyExpanded = true;
+          this._historyExpanded = !this._historyExpanded;
           this._lastSignature = "";
           this._update();
         });
