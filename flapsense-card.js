@@ -18,6 +18,7 @@
       entries: "entrées",
       exits: "sorties",
       passages: "passages",
+      passage1: "passage",
       now: "à l’instant",
       ago: "il y a",
       at: "à",
@@ -56,6 +57,7 @@
       entries: "entries",
       exits: "exits",
       passages: "passages",
+      passage1: "passage",
       now: "just now",
       ago: "",
       at: "at",
@@ -161,12 +163,40 @@
       if (this._config && !this._config.host) this._update();
     }
 
+    _parseEventEntries(list) {
+      const recs = [];
+      for (const e of list || []) {
+        const when = e.when || e.time || e.ts;
+        if (!when) continue;
+        const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
+        if (!ts || isNaN(ts)) continue;
+        const raw = String(
+          (e.event_data && (e.event_data.event || e.event_data.dir)) ||
+          (e.attributes && (e.attributes.event || e.attributes.dir)) ||
+          e.state || ""
+        ).toUpperCase();
+        const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
+        if (dir) recs.push({ ts, dir });
+      }
+      return recs;
+    }
+
+    _mergeEventRecords(recs) {
+      if (!recs.length) return;
+      const known = new Set((this._eventLog || []).map((r) => `${r.ts}:${r.dir}`));
+      this._eventLog = recs.filter((r) => !known.has(`${r.ts}:${r.dir}`)).concat(this._eventLog || []);
+      this._eventLog.sort((a, b) => b.ts - a.ts);
+      this._eventLog = this._eventLog.slice(0, 200);
+      this._lastSignature = "";
+      if (this._config && !this._config.host) this._update();
+    }
+
     async _fetchEventHistory(entityId) {
       if (this._historyFetched || !this._hass || !this._hass.callWS) return;
       this._historyFetched = true;
+      const end = new Date();
+      const start = new Date(end.getTime() - 30 * 86400 * 1000);
       try {
-        const end = new Date();
-        const start = new Date(end.getTime() - 30 * 86400 * 1000);
         const res = await this._hass.callWS({
           type: "logbook/get_events",
           start_time: start.toISOString(),
@@ -174,27 +204,19 @@
           entity_ids: [entityId],
         });
         const list = Array.isArray(res) ? res : res && (res.events || res.result) || [];
-        const recs = [];
-        for (const e of list) {
-          const when = e.when || e.time || e.ts;
-          if (!when) continue;
-          const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
-          const raw = String(
-            (e.event_data && (e.event_data.event || e.event_data.dir)) ||
-            (e.attributes && (e.attributes.event || e.attributes.dir)) ||
-            e.state || ""
-          ).toUpperCase();
-          const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
-          if (dir) recs.push({ ts, dir });
-        }
-        if (recs.length) {
-          const known = new Set((this._eventLog || []).map((r) => `${r.ts}:${r.dir}`));
-          this._eventLog = recs.filter((r) => !known.has(`${r.ts}:${r.dir}`)).concat(this._eventLog || []);
-          this._eventLog.sort((a, b) => b.ts - a.ts);
-          this._eventLog = this._eventLog.slice(0, 100);
-          this._lastSignature = "";
-          if (this._config && !this._config.host) this._update();
-        }
+        this._mergeEventRecords(this._parseEventEntries(list));
+        return;
+      } catch (e) { /* fallback below */ }
+      try {
+        const unsub = await this._hass.connection.subscribeMessage((msg) => {
+          const ev = msg && msg.event;
+          if (ev) this._mergeEventRecords(this._parseEventEntries([ev]));
+        }, {
+          type: "logbook/subscribe_events",
+          start_time: start.toISOString(),
+          entity_ids: [entityId],
+        });
+        setTimeout(() => { try { unsub(); } catch (e) {} }, 15000);
       } catch (e) {
         this._historyFetched = false;
       }
@@ -414,6 +436,10 @@
       else rel = `${d.toLocaleDateString(this._config.lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short" })} ${L.at} ${hh}:${mm}`;
       if (isToday) return `${rel} · ${L.todayAt} ${hh}:${mm}`;
       return rel;
+    }
+
+    _count(n, one, many) {
+      return `${n} ${n === 1 ? one : many}`;
     }
 
     _passagePhrase(dir) {
@@ -735,16 +761,21 @@
       if (cfg.show_stats) {
         const todayIn = data.todayIn != null ? data.todayIn : stats.inCount;
         const todayOut = data.todayOut != null ? data.todayOut : stats.outCount;
-        const avg = data.avgDay != null ? data.avgDay : stats.avg30;
+        const avgRaw = data.avgDay != null ? data.avgDay : stats.avg30;
+        const avg = isFinite(avgRaw) ? avgRaw.toFixed(1) : "—";
         const peak = data.peak || stats.peak || "—";
-        const peakSub = stats.peakVal > 0 ? `${stats.peakVal} ${L.passages}` : "";
+        const peakSub = stats.peakVal > 0 ? this._count(stats.peakVal, L.passage1 || "passage", L.passages) : "";
         const totalIn = data.totalIn != null ? data.totalIn : stats.totalIn;
         const totalOut = data.totalOut != null ? data.totalOut : stats.totalOut;
-        const totalSub = (totalIn > 0 || totalOut > 0) ? `${totalIn} ${L.entries} · ${totalOut} ${L.exits}` : "";
+        const entryWord = this._config.lang === "en" ? (totalIn === 1 ? "entry" : "entries") : (totalIn === 1 ? "entrée" : "entrées");
+        const exitWord = this._config.lang === "en" ? (totalOut === 1 ? "exit" : "exits") : (totalOut === 1 ? "sortie" : "sorties");
+        const totalSub = (totalIn > 0 || totalOut > 0) ? `${totalIn} ${entryWord} · ${totalOut} ${exitWord}` : "";
+        const todayEntryWord = this._config.lang === "en" ? (todayIn === 1 ? "entry" : "entries") : (todayIn === 1 ? "entrée" : "entrées");
+        const todayExitWord = this._config.lang === "en" ? (todayOut === 1 ? "exit" : "exits") : (todayOut === 1 ? "sortie" : "sorties");
         statsHtml = `
         <div class="kpis">
-          <div class="kpi"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${L.entries} · ${todayOut} ${L.exits}</div></div>
-          <div class="kpi"><div class="k">${L.avgDay}</div><div class="v">${avg.toFixed(1)}</div><div class="s">${L.over30d}</div></div>
+          <div class="kpi"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div></div>
+          <div class="kpi"><div class="k">${L.avgDay}</div><div class="v">${avg}</div><div class="s">${L.over30d}</div></div>
           <div class="kpi"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
           <div class="kpi"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
         </div>`;
