@@ -156,7 +156,7 @@
           show_daystats: true,
           daystats_range: 7,
           daystats_open: false,
-          full_log: true,
+          full_log: false,
           show_link: true,
           link_url: null,
           link_name: null,

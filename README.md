@@ -103,7 +103,7 @@ above.
 | `show_daystats` | `true` | Show the **Statistiques** section: one 24h horizontal bar per day, colored by presence (inside/outside/unknown) |
 | `daystats_range` | `7` | Default chart range: `7` or `30` days (toggle in the section header) |
 | `daystats_open` | `false` | Statistiques section expanded by default (`false` = collapsed, click the header to expand) |
-| `full_log` | `true` | Also fetch the **complete passage log** from the ESP32 (`/api/passages`, binary) using `host`/`link_url` — bypasses the HA recorder retention limit (default ~10 days). Set `false` to disable |
+| `full_log` | `false` | Also fetch the passage log **directly from the ESP32** (`/api/passages`) using `host`/`link_url`. Disabled by default: in entity mode all data comes from Home Assistant only (event entity, recorder history, logbook, live event bus) |
 
 Chart ranges: `7j` / `30j` / `1an` (365 days) toggles.
 
