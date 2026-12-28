@@ -1112,7 +1112,7 @@
         presenceHtml = `
         <div class="presence">
           <div class="presence-head">
-            <span title="${L.tipPresence}"><span class="presence-title">${L.presenceTitle}</span><span class="presence-sub">${L.presenceSub}</span></span>
+            <span title="${L.tipPresence}"><span class="presence-title">${L.presenceTitle}</span></span>
             <span class="range-toggle">
               <button class="range-btn ${range === 7 ? "active" : ""}" data-range="7">${L.d7}</button>
               <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
