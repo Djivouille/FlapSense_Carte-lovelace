@@ -114,11 +114,20 @@
           show_stats: true,
           show_presence: true,
           presence_range: 7,
+          show_link: true,
+          link_url: null,
+          link_name: null,
           refresh_interval: 5,
           entities: {},
         },
         config
       );
+      if (!this._config.link_url) {
+        this._config.link_url = this._config.host || "http://flapsense.local/";
+      }
+      if (!this._config.link_name) {
+        this._config.link_name = `${this._config.cat_name} (FlapSense)`;
+      }
       this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
       this._lang = LANGS[this._config.lang] || LANGS.fr;
       this._lastSignature = "";
@@ -525,6 +534,14 @@
             box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.3));
             font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
           }
+          .link-btn {
+            display: inline-flex; align-items: center; gap: 8px; margin-top: 12px;
+            background: var(--primary-color, #03a9f4); color: #fff; border: none;
+            border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600;
+            cursor: pointer; font-family: inherit;
+          }
+          .link-btn:hover { filter: brightness(1.1); }
+          .link-btn ha-icon { --mdc-icon-size: 18px; }
           .paw-mark {
             position: absolute; top: 10px; right: 12px;
             --mdc-icon-size: 26px; color: var(--primary-color, #03a9f4); opacity: .25;
@@ -670,7 +687,16 @@
         historyHtml += `</div>`;
       }
 
-      body.innerHTML = hero + statsHtml + presenceHtml + historyHtml;
+      let linkHtml = "";
+      if (cfg.show_link && cfg.link_url) {
+        linkHtml = `<button class="link-btn" id="flapsense-link"><ha-icon icon="mdi:cat"></ha-icon><span>${cfg.link_name}</span></button>`;
+      }
+
+      body.innerHTML = hero + statsHtml + presenceHtml + historyHtml + linkHtml;
+      const linkBtn = body.querySelector("#flapsense-link");
+      if (linkBtn) {
+        linkBtn.addEventListener("click", () => window.open(cfg.link_url, "_blank", "noopener"));
+      }
       body.querySelectorAll(".range-btn").forEach((b) => {
         b.addEventListener("click", () => {
           this._rangeDays = Number(b.dataset.range);

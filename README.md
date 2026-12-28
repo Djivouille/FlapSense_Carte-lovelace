@@ -95,6 +95,9 @@ above.
 | `history_length` | `8` | Number of history rows |
 | `show_presence` | `true` | Show the « Dedans ou dehors » chart (presence derived from passages, per day, 7j/30j toggle; flags two same-direction passages in a row as an unknown period) |
 | `presence_range` | `7` | Default chart range: `7` or `30` days |
+| `show_link` | `true` | Show a button opening the FlapSense web UI |
+| `link_url` | `host` or `http://flapsense.local/` | URL opened by the button |
+| `link_name` | `<cat_name> (FlapSense)` | Button label |
 
 ## Français
 
