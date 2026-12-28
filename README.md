@@ -147,6 +147,23 @@ La jauge et l'historique de session de la rubrique Paramètres utiliseront ce
 capteur, et son historique long sera disponible dans HA (History graph,
 statistiques, logbook).
 
+## Roadmap
+
+- [x] Présence du chat (dedans/dehors/inconnu) + dernier passage
+- [x] Jauge d'angle de la trappe (rubrique ⚙ Paramètres, repliable)
+- [x] Historique d'inclinaisons en session (sparkline + min/max) + capteur HA recommandé pour l'historique long
+- [x] 4 blocs KPI façon page Stats (aujourd'hui, moyenne/jour 30j, heure de pointe, total)
+- [x] Graphique « Dedans ou dehors » (7j/30j)
+- [x] Rubrique Statistiques : 1 barre 24h/jour colorée présence/absence (7j/30j)
+- [x] Historique des passages via logbook HA (`event.flapsense_passage`) + événements live
+- [x] Bouton-lien vers le site local FlapSense
+- [x] Logo patte (icon.png/svg) + workflow de release automatique sur tag `v*`
+- [ ] Éditeur visuel de la carte (UI editor) dans le picker Lovelace
+- [ ] Courbe d'angle longue durée directement dans la carte (via `sensor.flapsense_angle` + historique HA)
+- [ ] Graphique « heure de pointe » 24h (heatmap) comme la page Stats
+- [ ] Traductions complètes (hors fr/en) + thèmes personnalisables
+- [ ] Publication sur le marketplace HACS par défaut (soumission `hacs/default`)
+
 ## Branding / marketplace icon
 
 The repository ships a paw-print logo: [`icon.svg`](icon.svg) and
