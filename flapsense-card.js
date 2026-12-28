@@ -32,6 +32,7 @@
       sameDirNote: "Deux passages de suite dans le même sens : le chat est passé par ailleurs, la période est inconnue.",
       d7: "7j",
       d30: "30j",
+      d365: "1an",
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat sur 24h",
       chartTitle: "Temps de présence du chat sur 24h",
@@ -82,6 +83,7 @@
       sameDirNote: "Two passages in a row in the same direction: the cat went elsewhere, the period is unknown.",
       d7: "7d",
       d30: "30d",
+      d365: "1y",
       statsTitle: "Statistics",
       statsSub: "Cat presence time over 24h",
       chartTitle: "Cat presence time over 24h",
@@ -154,6 +156,7 @@
           show_daystats: true,
           daystats_range: 7,
           daystats_open: false,
+          full_log: true,
           show_link: true,
           link_url: null,
           link_name: null,
@@ -169,8 +172,9 @@
       if (!this._config.link_name) {
         this._config.link_name = `${this._config.cat_name} (FlapSense)`;
       }
-      this._rangeDays = clamp(this._config.presence_range === 30 ? 30 : 7, 7, 30);
-      this._statsRange = this._config.daystats_range === 30 ? 30 : 7;
+      const r365 = (v) => (v === 30 || v === 365 ? v : 7);
+      this._rangeDays = r365(this._config.presence_range);
+      this._statsRange = r365(this._config.daystats_range);
       this._statsOpen = !!this._config.daystats_open;
       this._settingsOpen = !!this._config.settings_open;
       this._lang = LANGS[this._config.lang] || LANGS.fr;
@@ -188,7 +192,32 @@
       if (this._config && this._config.entities && this._config.entities.last_event) {
         this._fetchSensorHistory(this._config.entities.last_event);
       }
+      if (this._config && !this._config.host && this._config.full_log !== false) {
+        this._fetchFullLog();
+      }
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _fetchFullLog() {
+      if (this._fullLogFetched) return;
+      const base = this._config.host || this._config.link_url;
+      if (!base) return;
+      this._fullLogFetched = true;
+      try {
+        const res = await this._api("/api/passages");
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        const view = new DataView(buf);
+        const recs = [];
+        for (let i = 0; i + 5 <= view.byteLength; i += 5) {
+          recs.push({ ts: view.getUint32(i, true), dir: view.getUint8(i + 4) === 1 ? "in" : "out" });
+        }
+        console.info("[flapsense-card] full log /api/passages ->", recs.length, "records");
+        this._mergeEventRecords(recs);
+      } catch (e) {
+        console.info("[flapsense-card] full log failed:", e.message || e);
+        this._fullLogFetched = false;
+      }
     }
 
     async _fetchSensorHistory(entityId) {
@@ -363,7 +392,7 @@
     async _api(path, options = {}) {
       const headers = Object.assign({}, options.headers || {});
       if (this._token) headers["Authorization"] = `Bearer ${this._token}`;
-      const res = await fetch(`${this._config.host}${path}`, {
+      const res = await fetch(`${this._config.host || this._config.link_url}${path}`, {
         credentials: "include",
         ...options,
         headers,
@@ -1062,6 +1091,7 @@
             <span class="range-toggle">
               <button class="range-btn ${range === 7 ? "active" : ""}" data-range="7">${L.d7}</button>
               <button class="range-btn ${range === 30 ? "active" : ""}" data-range="30">${L.d30}</button>
+              <button class="range-btn ${range === 365 ? "active" : ""}" data-range="365">${L.d365}</button>
             </span>
           </div>
           ${recs.length ? this._dayBarsHtml(recs, range, false) : `<div class="presence-empty">${L.noPassage}</div>`}
@@ -1083,6 +1113,7 @@
               <span class="range-toggle" style="${statsOpen ? "" : "display:none"}">
                 <button class="range-btn stats-range ${srange === 7 ? "active" : ""}" data-range="7" data-kind="stats">${L.d7}</button>
                 <button class="range-btn stats-range ${srange === 30 ? "active" : ""}" data-range="30" data-kind="stats">${L.d30}</button>
+                <button class="range-btn stats-range ${srange === 365 ? "active" : ""}" data-range="365" data-kind="stats">${L.d365}</button>
               </span>
               <ha-icon class="chev" icon="${statsOpen ? "mdi:chevron-up" : "mdi:chevron-down"}" style="--mdc-icon-size:18px;color:var(--secondary-text-color,#aaa)"></ha-icon>
             </span>
