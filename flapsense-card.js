@@ -35,7 +35,7 @@
       statsTitle: "Statistiques",
       statsSub: "Temps de présence du chat par jour (24h)",
       settingsTitle: "Paramètres",
-      tipToday: "Passages de la chatière aujourd'hui (entrées · sorties)",
+      tipToday: "Passages de la chatière aujourd'hui (entrées · sorties) et temps passé dedans / dehors aujourd'hui",
       tipAvg: "Moyenne de passages par jour sur les 30 derniers jours",
       tipPeak: "Tranche horaire avec le plus de passages",
       tipTotal: "Nombre total de passages enregistrés (entrées · sorties)",
@@ -82,7 +82,7 @@
       statsTitle: "Statistics",
       statsSub: "Cat presence time per day (24h)",
       settingsTitle: "Settings",
-      tipToday: "Flap passages today (entries · exits)",
+      tipToday: "Flap passages today (entries · exits) and time spent inside / outside today",
       tipAvg: "Average passages per day over the last 30 days",
       tipPeak: "Hour slot with the most passages",
       tipTotal: "Total recorded passages (entries · exits)",
@@ -530,6 +530,31 @@
       return `${n} ${n === 1 ? one : many}`;
     }
 
+    _fmtDur(sec) {
+      if (sec < 60) return `${Math.round(sec)}s`;
+      const m = Math.floor(sec / 60);
+      if (m < 60) return `${m}min`;
+      const h = Math.floor(m / 60);
+      const mm = m % 60;
+      return `${h}h${String(mm).padStart(2, "0")}`;
+    }
+
+    _todayTimes(records) {
+      const now = new Date();
+      const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+      const { segs } = this._presenceSegments(records || [], 1);
+      let inside = 0;
+      let outside = 0;
+      for (const s of segs) {
+        const a = Math.max(s.from, today0);
+        const b = Math.min(s.to, now.getTime() / 1000);
+        if (b <= a) continue;
+        if (s.state === "inside") inside += b - a;
+        else if (s.state === "outside") outside += b - a;
+      }
+      return { inside, outside };
+    }
+
     _passagePhrase(dir) {
       const L = this._lang;
       return dir === "in" ? `${this._config.cat_name} ${L.cameIn}` : `${this._config.cat_name} ${L.wentOut}`;
@@ -876,9 +901,13 @@
         const totalSub = (totalIn > 0 || totalOut > 0) ? `${totalIn} ${entryWord} · ${totalOut} ${exitWord}` : "";
         const todayEntryWord = this._config.lang === "en" ? (todayIn === 1 ? "entry" : "entries") : (todayIn === 1 ? "entrée" : "entrées");
         const todayExitWord = this._config.lang === "en" ? (todayOut === 1 ? "exit" : "exits") : (todayOut === 1 ? "sortie" : "sorties");
+        const times = this._todayTimes(data.records || []);
+        const timeSub = (times.inside > 0 || times.outside > 0)
+          ? `<div class="s">⏱ ${this._fmtDur(times.inside)} ${L.inside.toLowerCase()} · ${this._fmtDur(times.outside)} ${L.outside.toLowerCase()}</div>`
+          : "";
         statsHtml = `
         <div class="kpis">
-          <div class="kpi" title="${L.tipToday}"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div></div>
+          <div class="kpi" title="${L.tipToday}"><div class="k">${L.today}</div><div class="v">${todayIn + todayOut}</div><div class="s">${todayIn} ${todayEntryWord} · ${todayOut} ${todayExitWord}</div>${timeSub}</div>
           <div class="kpi" title="${L.tipAvg}"><div class="k">${L.avgDay}</div><div class="v">${avg}</div><div class="s">${L.over30d}</div></div>
           <div class="kpi" title="${L.tipPeak}"><div class="k">${L.peak}</div><div class="v">${peak}</div><div class="s">${peakSub}</div></div>
           <div class="kpi" title="${L.tipTotal}"><div class="k">${L.totalPassages}</div><div class="v">${data.total != null ? data.total : "—"}</div><div class="s">${totalSub}</div></div>
