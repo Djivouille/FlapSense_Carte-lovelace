@@ -692,7 +692,9 @@
 
     _presenceSegments(records, days) {
       const now = Math.floor(Date.now() / 1000);
-      const start = now - days * 86400;
+      const nowD = new Date();
+      const today0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()).getTime() / 1000;
+      const start = today0 - (days - 1) * 86400;
       const sorted = (records || []).slice().sort((a, b) => a.ts - b.ts);
       let state = "unknown";
       let prevDir = null;
