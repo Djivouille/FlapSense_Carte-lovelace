@@ -47,6 +47,9 @@
       tipStats: "Temps de présence du chat par jour (24h)",
       tipHistory: "Derniers passages enregistrés, du plus récent au plus ancien",
       tipAngle: "Inclinaison actuelle de la trappe mesurée par le capteur (MPU6050)",
+      angleCurve: "Courbe d'angle (7 derniers jours)",
+      avgEntry: "angle moyen entrée",
+      avgExit: "angle moyen sortie",
       angleHist: "Historique des inclinaisons (session)",
       minLbl: "min",
       maxLbl: "max",
@@ -98,6 +101,9 @@
       tipStats: "Cat presence time per day (24h)",
       tipHistory: "Latest recorded passages, newest first",
       tipAngle: "Current flap inclination measured by the sensor (MPU6050)",
+      angleCurve: "Angle curve (last 7 days)",
+      avgEntry: "avg entry angle",
+      avgExit: "avg exit angle",
       angleHist: "Tilt history (session)",
       minLbl: "min",
       maxLbl: "max",
@@ -196,7 +202,73 @@
       if (this._config && !this._config.host && this._config.full_log !== false) {
         this._fetchFullLog();
       }
+      if (this._config && this._config.entities && this._config.entities.angle) {
+        this._fetchAngleHistory(this._config.entities.angle);
+      }
       if (this._config && !this._config.host) this._update();
+    }
+
+    async _fetchAngleHistory(entityId) {
+      if (this._angleHistFetched || !this._hass || !this._hass.callApi) return;
+      this._angleHistFetched = true;
+      try {
+        const end = new Date();
+        const start = new Date(end.getTime() - 7 * 86400 * 1000);
+        const rest = await this._hass.callApi(
+          "GET",
+          "history/period?filter_entity_id=" + encodeURIComponent(entityId) +
+          "&start_time=" + encodeURIComponent(start.toISOString()) +
+          "&end_time=" + encodeURIComponent(end.toISOString()) +
+          "&minimal_response=true&no_attributes=true"
+        );
+        const list = Array.isArray(rest) ? (Array.isArray(rest[0]) ? rest[0] : rest) : (rest && rest[entityId]) || [];
+        const pts = [];
+        for (const s of list) {
+          const t = s.last_changed || s.last_updated;
+          const v = parseFloat(s.state);
+          if (t && isFinite(v)) pts.push({ ts: Math.floor(new Date(t).getTime() / 1000), angle: v });
+        }
+        this._angleHistory = pts.sort((a, b) => a.ts - b.ts).slice(-2000);
+        console.info("[flapsense-card] angle history", entityId, "->", this._angleHistory.length, "points");
+        this._lastSignature = "";
+        if (!this._config.host) this._update();
+      } catch (e) {
+        console.info("[flapsense-card] angle history failed:", e.message || e);
+        this._angleHistFetched = false;
+      }
+    }
+
+    _angleChartSvg(points) {
+      if (!points || points.length < 2) return "";
+      const W = 300;
+      const H = 70;
+      const vals = points.map((p) => p.angle);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const span = max - min || 1;
+      const pts = points.map((p, i) => {
+        const x = (i / (points.length - 1)) * W;
+        const y = H - 4 - ((p.angle - min) / span) * (H - 8);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const zeroY = H - 4 - ((0 - min) / span) * (H - 8);
+      return `<svg viewBox="0 0 ${W} ${H}" class="sparkline" preserveAspectRatio="none">
+        <line x1="0" y1="${zeroY.toFixed(1)}" x2="${W}" y2="${zeroY.toFixed(1)}" stroke="var(--divider-color,#555)" stroke-dasharray="3 3"/>
+        <polyline points="${pts.join(" ")}" fill="none" stroke="var(--primary-color,#4fc3f7)" stroke-width="1.4"/>
+      </svg>
+      <div class="spark-stats">${min.toFixed(1)}° … ${max.toFixed(1)}°</div>`;
+    }
+
+    _avgAngles(records) {
+      let inSum = 0, inN = 0, outSum = 0, outN = 0;
+      for (const r of records || []) {
+        if (r.angle == null || !isFinite(r.angle)) continue;
+        if (r.dir === "in") { inSum += r.angle; inN++; } else { outSum += r.angle; outN++; }
+      }
+      return {
+        in: inN ? inSum / inN : null,
+        out: outN ? outSum / outN : null,
+      };
     }
 
     async _fetchFullLog() {
@@ -287,7 +359,13 @@
           } catch (err) {}
         }
         const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : null;
-        if (dir) recs.push({ ts, dir });
+        if (!dir) continue;
+        const ang = Number(
+          (e.event_data && e.event_data.angle) || (e.data && e.data.angle) ||
+          (e.attributes && (e.attributes.angle !== undefined ? e.attributes.angle : e.attributes.event_angle)) ||
+          e.angle
+        );
+        recs.push({ ts, dir, angle: isFinite(ang) ? ang : null });
       }
       return recs;
     }
@@ -387,7 +465,8 @@
           const dir = raw.includes("EXIT") ? "out" : raw.includes("ENTRY") ? "in" : d.dir === "in" || d.dir === "out" ? d.dir : null;
           if (!dir) return;
           const ts = d.ts ? Number(d.ts) : Math.floor(Date.now() / 1000);
-          this._eventLog = [{ ts, dir }].concat(this._eventLog || []).slice(0, 50);
+          const ang = Number(d.angle);
+          this._eventLog = [{ ts, dir, angle: isFinite(ang) ? ang : null }].concat(this._eventLog || []).slice(0, 50);
           this._lastSignature = "";
           if (this._config && !this._config.host) this._update();
         }, { type: "subscribe_events", event_type: entityId });
@@ -1061,6 +1140,8 @@
             </div>
           </div>
           ${this._angleLog && this._angleLog.length > 1 ? `<div class="angle-hist"><div class="angle-hist-title">${L.angleHist}</div>${this._sparklineSvg(this._angleLog)}</div>` : ""}
+          ${this._angleHistory && this._angleHistory.length > 1 ? `<div class="angle-hist"><div class="angle-hist-title">${L.angleCurve}</div>${this._angleChartSvg(this._angleHistory)}</div>` : ""}
+          ${(() => { const a = this._avgAngles(data.records || []); return (a.in != null || a.out != null) ? `<div class="angle-hist"><div class="angle-hist-title">${L.angle}</div><div class="spark-stats">${a.in != null ? `➡ ${L.avgEntry} ${a.in.toFixed(1)}°` : ""}${a.in != null && a.out != null ? " · " : ""}${a.out != null ? `⬅ ${L.avgExit} ${a.out.toFixed(1)}°` : ""}</div></div>` : ""; })()}
         </div>`;
       }
 
@@ -1174,7 +1255,7 @@
           historyHtml += `<div class="history-list">` + rows.map((r) => `
             <div class="row">
               <span class="dot ${r.dir}"></span>
-              <span class="phrase">${this._passagePhrase(r.dir)}</span>
+              <span class="phrase">${this._passagePhrase(r.dir)}${r.angle != null ? ` · ${Number(r.angle).toFixed(1)}°` : ""}</span>
               <span class="time">${this._fmtTime(r.ts)}</span>
             </div>`).join("") + `</div>`;
         } else {
