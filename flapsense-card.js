@@ -276,7 +276,7 @@
         if (!when) continue;
         const ts = typeof when === "number" ? when : Math.floor(new Date(when).getTime() / 1000);
         if (!ts || isNaN(ts)) continue;
-        const pick = (o) => (o && typeof o === "object" ? String(o.event || o.dir || "") : String(o || ""));
+        const pick = (o) => (o && typeof o === "object" ? String(o.event || o.dir || o.event_type || "") : String(o || ""));
         let raw = (
           pick(e.event_data) || pick(e.data) || pick(e.attributes) || String(e.event_type || "") || pick(e.state)
         ).toUpperCase();
